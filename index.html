@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>우리집 지도톡 - 가족 실시간 위치 & 말풍선 채팅</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- 네이버 클라우드 플랫폼 Maps API v3 (Client ID 적용 완료) -->
+  <script type="text/javascript" src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpClientId=q6n4jxsgmy"></script>
+
+  <style>
+    * {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    input, textarea, select {
+      user-select: text;
+    }
+    @keyframes bubblePop {
+      0% { opacity: 0; transform: translate(-50%, 8px) scale(0.86); }
+      70% { opacity: 1; transform: translate(-50%, -2px) scale(1.03); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+    .bubble-enter {
+      animation: bubblePop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .speech-tail::after {
+      content: '';
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 6px 6px 0;
+      border-style: solid;
+      border-color: #ffffff transparent transparent transparent;
+    }
+    .speech-tail-me::after {
+      border-color: #2563eb transparent transparent transparent;
+    }
+    @keyframes gpsPulse {
+      0% { transform: scale(0.95); opacity: 0.75; }
+      70% { transform: scale(2.0); opacity: 0; }
+      100% { transform: scale(2.0); opacity: 0; }
+    }
+    .gps-ring {
+      animation: gpsPulse 2.2s infinite ease-out;
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-900 min-h-screen flex items-center justify-center p-0 sm:p-4">
+
+  <!-- 앱 전체 컨테이너 -->
+  <div id="appShell" class="relative w-full max-w-[430px] h-[100dvh] sm:h-[860px] bg-slate-100 sm:rounded-[38px] sm:border-[8px] sm:border-slate-800 shadow-2xl overflow-hidden flex flex-col">
+
+    <!-- =====================================================================
+         [화면 1] 초기 인증 및 그룹 입장 화면 (SMS 인증 + 6종 프로필 + 초대코드)
+         ===================================================================== -->
+    <section id="authScreen" class="absolute inset-0 z-50 bg-white flex flex-col overflow-y-auto">
+      <div class="p-6 pt-8 pb-10 flex-1 flex flex-col justify-between">
+        <div>
+          <!-- 상단 배지 -->
+          <div class="flex items-center justify-between mb-4">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-600 text-xs font-bold border border-blue-100">
+              <span>📍</span> 우리집 지도톡
+            </span>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
+              실시간 라이브 연동됨
+            </span>
+          </div>
+
+          <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight leading-snug">
+            가족과 함께 보는<br />실시간 위치 & 말풍선 지도
+          </h1>
+          <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+            휴대폰 번호 인증 후 초대 코드로 가족 그룹에 입장하세요.<br />
+            지도 위 말풍선은 1분 뒤 사라지며, 전체 대화는 채팅창에 보관됩니다.
+          </p>
+
+          <!-- 가입/입장 입력 폼 -->
+          <div class="mt-5 space-y-4">
+            <!-- 1. 이름(닉네임) -->
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">1. 내 이름 (지도 표시명)</label>
+              <input id="regName" type="text" maxlength="12" placeholder="예: 엄마, 아빠, 첫째, 민수"
+                class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none transition" />
+            </div>
+
+            <!-- 2. 6가지 프로필 아이콘 명확한 구분 선택 -->
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">2. 내 프로필 아이콘 선택</label>
+              <div id="avatarSelectorGrid" class="grid grid-cols-3 gap-2">
+                <!-- JS로 6종 아이콘 렌더링 -->
+              </div>
+            </div>
+
+            <!-- 3. 휴대폰 번호 & Firebase SMS 인증 -->
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">3. 휴대폰 번호 인증</label>
+              <div class="flex gap-2">
+                <input id="regPhone" type="tel" placeholder="010-1234-5678"
+                  class="flex-1 px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none transition" />
+                <button type="button" id="sendSmsBtn" onclick="sendSmsVerification()"
+                  class="px-3.5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-xs font-bold shrink-0 transition">
+                  인증번호 발송
+                </button>
+              </div>
+
+              <!-- SMS 6자리 인증번호 입력 영역 -->
+              <div id="smsCodeBox" class="hidden mt-2 flex gap-2">
+                <input id="regSmsCode" type="text" inputmode="numeric" maxlength="6" placeholder="인증번호 6자리 입력"
+                  class="flex-1 px-3.5 py-2.5 rounded-2xl bg-blue-50/60 border border-blue-200 text-sm font-bold tracking-widest text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none" />
+                <button type="button" id="verifySmsBtn" onclick="verifySmsCode()"
+                  class="px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold shrink-0 transition">
+                  인증 확인
+                </button>
+              </div>
+
+              <p id="phoneAuthStatus" class="text-[11px] text-slate-500 mt-1.5 flex items-center gap-1">
+                <span>ℹ️</span> <span>인증번호 발송 버튼을 눌러 본인 확인을 진행해 주세요.</span>
+              </p>
+              <div id="recaptcha-container"></div>
+            </div>
+
+            <!-- 4. 그룹 초대 코드 생성 또는 합류 -->
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="block text-xs font-bold text-slate-700">4. 가족 그룹 초대 코드</label>
+                <button type="button" onclick="generateNewInviteCode()" class="text-[11px] font-bold text-blue-600 hover:underline">
+                  + 새 그룹 코드 만들기
+                </button>
+              </div>
+              <div class="flex gap-2">
+                <input id="regInviteCode" type="text" maxlength="10" placeholder="예: FAM789"
+                  class="flex-1 px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-extrabold uppercase tracking-wider text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none transition" />
+              </div>
+              <p class="text-[11px] text-slate-400 mt-1">
+                같은 코드를 입력한 가족끼리만 지도에 표시됩니다. (2명 이상 합류 후 1명만 남으면 자동 해제)
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 입장하기 버튼 -->
+        <div class="pt-6">
+          <button type="button" id="enterGroupBtn" onclick="enterFamilyGroup()"
+            class="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-blue-600/25 transition">
+            그룹 입장하고 지도 열기
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         [화면 2] 메인 지도 화면 (상단 헤더 + 네이버 지도 + 우측 컨트롤 + 하단 입력)
+         ===================================================================== -->
+    <div id="mapScreen" class="hidden relative flex-1 flex flex-col w-full h-full">
+
+      <!-- 상단 플로팅 헤더 -->
+      <header class="absolute top-0 left-0 right-0 z-20 p-3 pt-4 pointer-events-none">
+        <div class="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-slate-200/80 p-3 pointer-events-auto">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <!-- 그룹 코드 & 참여 인원 배지 -->
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-blue-600 text-white text-base shadow-sm shrink-0">🏠</span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span id="activeGroupCodeLabel" class="font-extrabold text-slate-900 text-sm tracking-tight">FAM789</span>
+                  <span id="memberCountBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    1명 참여중
+                  </span>
+                </div>
+                <p id="groupStatusSubtext" class="text-[11px] text-slate-500 truncate mt-0.5">
+                  가족 합류 대기 중 • 상단 '초대' 버튼으로 링크 공유
+                </p>
+              </div>
+            </div>
+
+            <!-- 우측 버튼: '👥 초대' & '🚪 나가기' (그룹장도 임의 방 폭파 불가, 본인만 퇴장) -->
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="openInviteModal()"
+                class="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-700 border border-blue-200 text-xs font-bold transition flex items-center gap-1">
+                <span>👥</span>
+                <span>초대</span>
+              </button>
+              <button type="button" onclick="openLeaveConfirmModal()"
+                class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-600 border border-rose-200 text-xs font-bold transition flex items-center gap-1">
+                <span>🚪</span>
+                <span>나가기</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 참여 중인 구성원 빠른 이동 바 -->
+          <div id="memberQuickBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 border-t border-slate-100">
+            <!-- JS로 렌더링 -->
+          </div>
+        </div>
+      </header>
+
+      <!-- 메인 네이버 지도 뷰포트 -->
+      <main id="mapViewport" class="relative flex-1 w-full h-full bg-[#eef2f6] overflow-hidden">
+        <div id="naverMapContainer" class="w-full h-full"></div>
+
+        <!-- 지도 로드 실패 시 안내 배너 -->
+        <div id="mapErrorOverlay" class="hidden absolute inset-0 z-10 bg-slate-100/95 flex flex-col items-center justify-center p-6 text-center">
+          <div class="text-3xl mb-2">🗺️</div>
+          <h3 class="text-sm font-bold text-slate-800">네이버 지도를 불러오는 중 문제가 발생했습니다</h3>
+          <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+            네이버 클라우드 플랫폼 콘솔의 <strong>Web 서비스 URL</strong>에<br />
+            현재 접속 중인 Vercel 도메인이 등록되어 있는지 확인해 주세요.
+          </p>
+        </div>
+
+        <!-- 우측 플로팅 지도 컨트롤 (내 위치 이동 & '메시지 확인' 버튼) -->
+        <div class="absolute right-3 bottom-36 z-20 flex flex-col items-end gap-2.5">
+          <!-- 내 위치로 이동 버튼 -->
+          <button type="button" onclick="focusOnMe()" title="내 현재 위치로 이동"
+            class="w-11 h-11 bg-white/95 backdrop-blur rounded-2xl shadow-lg border border-slate-200 flex items-center justify-center text-blue-600 hover:bg-blue-50 active:scale-95 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="3.5" stroke-width="2.2"/>
+              <path stroke-linecap="round" stroke-width="2.2" d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
+            </svg>
+          </button>
+
+          <!-- 우측 하단 핵심 버튼: '메시지 확인' 전체 채팅창 열기 -->
+          <button type="button" onclick="openChatDrawer()"
+            class="relative bg-slate-900 hover:bg-slate-800 active:scale-95 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2 transition border border-slate-700">
+            <span class="text-base">🗂️</span>
+            <span class="text-xs font-bold tracking-tight">메시지 확인</span>
+            <span id="unreadBadge" class="hidden absolute -top-2 -right-1.5 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center shadow">0</span>
+          </button>
+        </div>
+      </main>
+
+      <!-- 하단 빠른 상용구 + 지도 말풍선 메시지 입력 바 -->
+      <footer class="relative z-20 bg-white border-t border-slate-200 px-3 pt-2 pb-4 sm:pb-5 shadow-[0_-8px_24px_rgba(15,23,42,0.06)]">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar mb-2">
+          <button type="button" onclick="sendQuickMessage('지금 출발해요! 🚗')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">지금 출발해요! 🚗</button>
+          <button type="button" onclick="sendQuickMessage('거의 다 왔어 👍')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">거의 다 왔어 👍</button>
+          <button type="button" onclick="sendQuickMessage('어디쯤이야? 📍')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">어디쯤이야? 📍</button>
+          <button type="button" onclick="sendQuickMessage('도착 완료! 🏠')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">도착 완료! 🏠</button>
+        </div>
+
+        <form onsubmit="handleMapMessageSubmit(event)" class="flex items-center gap-2">
+          <input id="mapMessageInput" type="text" maxlength="50" placeholder="내 프로필 위에 1분간 띄울 말풍선 입력..."
+            class="flex-1 bg-slate-100 focus:bg-white text-slate-900 placeholder-slate-400 text-sm px-4 py-2.5 rounded-2xl border border-transparent focus:border-blue-500 focus:outline-none transition" />
+          <button type="submit" class="px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-sm shadow-md shadow-blue-600/20 transition shrink-0">
+            전송
+          </button>
+        </form>
+      </footer>
+    </div>
+
+    <!-- =====================================================================
+         [모달 1] '메시지 확인' 전체 채팅창 (가입 후 모든 메시지를 시간순 누적 표시)
+         ===================================================================== -->
+    <div id="chatDrawer" class="hidden absolute inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex flex-col justify-end">
+      <div class="bg-white w-full h-[88%] rounded-t-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up">
+        <div class="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between bg-white">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="font-bold text-slate-900 text-base">그룹 전체 대화 기록</h2>
+              <span id="totalMsgCountBadge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">0건</span>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-0.5">지도 말풍선은 1분 뒤 사라지지만, 모든 대화는 시간순으로 보관됩니다.</p>
+          </div>
+          <button type="button" onclick="closeChatDrawer()" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div id="chatHistoryList" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50">
+          <!-- 시간순 메시지 렌더링 -->
+        </div>
+
+        <form onsubmit="handleDrawerMessageSubmit(event)" class="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
+          <input id="drawerMessageInput" type="text" maxlength="80" placeholder="메시지 입력 시 채팅창과 지도 말풍선에 동시 표시"
+            class="flex-1 bg-slate-100 focus:bg-white text-slate-900 text-sm px-4 py-2.5 rounded-2xl border border-transparent focus:border-blue-500 focus:outline-none" />
+          <button type="submit" class="px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shrink-0">
+            보내기
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         [모달 2] 지도 화면 내 '👥 초대하기' 모달 (초대 링크 & 6자리 코드 복사/공유)
+         ===================================================================== -->
+    <div id="inviteModal" class="hidden absolute inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-[360px] rounded-3xl p-5 shadow-2xl border border-slate-100">
+        <div class="flex items-center justify-between mb-2">
+          <span class="px-2.5 py-1 rounded-full bg-blue-50 text-blue-600 text-xs font-bold">가족 구성원 초대</span>
+          <button type="button" onclick="closeInviteModal()" class="text-slate-400 hover:text-slate-600 text-sm font-bold p-1">✕</button>
+        </div>
+        <h3 class="text-lg font-extrabold text-slate-900">우리 그룹에 가족 초대하기</h3>
+        <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+          아래 초대 링크나 6자리 코드를 가족에게 공유하세요. 링크로 접속하면 코드가 자동으로 입력됩니다.
+        </p>
+
+        <!-- 6자리 초대 코드 박스 -->
+        <div class="mt-4 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+          <div>
+            <span class="block text-[11px] font-semibold text-slate-500">그룹 초대 코드</span>
+            <span id="modalInviteCodeText" class="text-xl font-extrabold tracking-widest text-blue-600">FAM789</span>
+          </div>
+          <button type="button" onclick="copyInviteCode()"
+            class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 active:scale-95 text-slate-800 border border-slate-300 text-xs font-bold shadow-2xs transition">
+            코드 복사
+          </button>
+        </div>
+
+        <!-- 초대 링크 URL 박스 -->
+        <div class="mt-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+          <span class="block text-[11px] font-semibold text-slate-500 mb-1">초대 바로가기 링크</span>
+          <div class="flex items-center gap-2">
+            <input id="modalInviteLinkInput" type="text" readonly
+              class="flex-1 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-600 focus:outline-none" />
+            <button type="button" onclick="copyInviteLink()"
+              class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold shrink-0 transition">
+              링크 복사
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 mt-4">
+          <button type="button" onclick="shareInviteNative()"
+            class="py-3 rounded-2xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs transition">
+            카톡/문자 공유
+          </button>
+          <button type="button" onclick="closeInviteModal()"
+            class="py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition">
+            확인
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         [모달 3] '🚪 나가기' 확인 모달 (본인만 퇴장, 그룹장도 방 폭파 불가)
+         ===================================================================== -->
+    <div id="leaveConfirmModal" class="hidden absolute inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-[340px] rounded-3xl p-5 shadow-2xl text-center">
+        <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-2xl mx-auto mb-3">🚪</div>
+        <h3 class="text-lg font-extrabold text-slate-900">이 그룹에서 나가시겠습니까?</h3>
+        <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+          나가기 즉시 <strong>지도에서 내 프로필과 위치가 삭제</strong>됩니다.<br />
+          나머지 구성원이 2명 이상이면 그룹은 계속 유지되며, 1명만 남게 되면 그룹이 자동 해제됩니다.
+        </p>
+        <div class="grid grid-cols-2 gap-2 mt-5">
+          <button type="button" onclick="closeLeaveConfirmModal()"
+            class="py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">
+            취소
+          </button>
+          <button type="button" onclick="confirmLeaveGroup()"
+            class="py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md shadow-rose-600/20 transition">
+            나가기 확인
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         [모달 4] 1명 잔류 시 자동 그룹 해제 안내 모달
+         ===================================================================== -->
+    <div id="groupDissolvedModal" class="hidden absolute inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-[340px] rounded-3xl p-5 shadow-2xl text-center">
+        <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-2xl mx-auto mb-3">🔔</div>
+        <h3 class="text-lg font-extrabold text-slate-900">그룹이 자동 해제되었습니다</h3>
+        <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+          다른 구성원들이 모두 퇴장하여 그룹에 <strong>1명만 남게 되어</strong> 위치 공유가 종료되고 그룹 데이터가 안전하게 정리되었습니다.
+        </p>
+        <button type="button" onclick="acknowledgeGroupDissolved()"
+          class="mt-5 w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition">
+          처음 화면으로 이동
+        </button>
+      </div>
+    </div>
+
+    <!-- 토스트 배너 -->
+    <div id="toastBanner" class="hidden absolute top-36 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg whitespace-nowrap"></div>
+
+  </div>
+
+  <!-- Firebase SDK & 실제 프로젝트 설정 적용 완료 -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, RecaptchaVerifier, signInWithPhoneNumber } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, setDoc, getDoc, deleteDoc, addDoc,
+      onSnapshot, query, orderBy, getDocs, writeBatch, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyB3dg0IiLobkhqOTCSU_G6N7ADqhkbBy5E",
+      authDomain: "where-are-we-abc46.firebaseapp.com",
+      projectId: "where-are-we-abc46",
+      storageBucket: "where-are-we-abc46.firebasestorage.app",
+      messagingSenderId: "414505716593",
+      appId: "1:414505716593:web:351184ffdfc1f4230b04d0",
+      measurementId: "G-31QLBWVT75"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const fbAuth = getAuth(app);
+    fbAuth.languageCode = "ko";
+    const fbDb = getFirestore(app);
+
+    let confirmationResult = null;
+    let recaptchaVerifier = null;
+
+    // ---------------------------------------------------------------------
+    // 6가지 프로필 아이콘 정의 (성인남성, 성인여성, 남학생, 여학생, 아기, 애완동물)
+    // ---------------------------------------------------------------------
+    const PROFILE_TYPES = [
+      { id: "adult_male", label: "성인남성", emoji: "👨", color: "#2563eb" },
+      { id: "adult_female", label: "성인여성", emoji: "👩", color: "#e11d48" },
+      { id: "boy_student", label: "남학생", emoji: "👦", color: "#0284c7" },
+      { id: "girl_student", label: "여학생", emoji: "👧", color: "#db2777" },
+      { id: "baby", label: "아기", emoji: "👶", color: "#d97706" },
+      { id: "pet", label: "애완동물", emoji: "🐶", color: "#059669" }
+    ];
+
+    // 앱 전역 상태
+    const state = {
+      selectedProfileId: "adult_male",
+      isPhoneVerified: false,
+      firebaseUid: null,
+      currentUser: null,
+      members: [],
+      messages: [],
+      hadMultipleMembers: false,
+      isDissolving: false,
+      isChatOpen: false,
+      unreadCount: 0,
+      watchId: null,
+      unsubGroupMeta: null,
+      unsubMembers: null,
+      unsubMessages: null,
+      naverMap: null,
+      naverMarkers: {},
+      initialCentered: false
+    };
+
+    // ---------------------------------------------------------------------
+    // 초기 화면 렌더링 및 URL ?invite=코드 자동 파싱
+    // ---------------------------------------------------------------------
+    function initOnboardingUI() {
+      const grid = document.getElementById("avatarSelectorGrid");
+      grid.innerHTML = PROFILE_TYPES.map(p => {
+        const isSelected = p.id === state.selectedProfileId;
+        return `
+          <button type="button" onclick="selectProfileType('${p.id}')"
+            class="flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition ${
+              isSelected
+                ? "border-blue-600 bg-blue-50/70 shadow-2xs"
+                : "border-slate-200 bg-slate-50 hover:bg-slate-100"
+            }">
+            <span class="text-2xl mb-1">${p.emoji}</span>
+            <span class="text-xs font-bold ${isSelected ? "text-blue-700" : "text-slate-700"}">${p.label}</span>
+          </button>
+        `;
+      }).join("");
+
+      const params = new URLSearchParams(window.location.search);
+      const inviteParam = params.get("invite");
+      if (inviteParam) {
+        document.getElementById("regInviteCode").value = inviteParam.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
+      }
+    }
+
+    window.selectProfileType = function(profileId) {
+      state.selectedProfileId = profileId;
+      initOnboardingUI();
+    };
+
+    window.generateNewInviteCode = function() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      document.getElementById("regInviteCode").value = code;
+      showToast(`새 초대 코드 '${code}'가 생성되었습니다.`);
+    };
+
+    function formatKoreanE164(rawPhone) {
+      const digits = rawPhone.replace(/\D/g, "");
+      if (digits.startsWith("82")) return "+" + digits;
+      if (digits.startsWith("0")) return "+82" + digits.slice(1);
+      return "+82" + digits;
+    }
+
+    // ---------------------------------------------------------------------
+    // 휴대폰 SMS 인증번호 발송 및 확인
+    // ---------------------------------------------------------------------
+    window.sendSmsVerification = async function() {
+      const rawPhone = document.getElementById("regPhone").value.trim();
+      if (rawPhone.replace(/\D/g, "").length < 10) {
+        showToast("올바른 휴대폰 번호(10~11자리)를 입력해 주세요.");
+        return;
+      }
+
+      const statusEl = document.getElementById("phoneAuthStatus");
+      const sendBtn = document.getElementById("sendSmsBtn");
+
+      try {
+        sendBtn.disabled = true;
+        statusEl.innerHTML = `<span class="text-slate-600">인증번호를 발송하는 중입니다...</span>`;
+
+        if (!recaptchaVerifier) {
+          recaptchaVerifier = new RecaptchaVerifier(fbAuth, "recaptcha-container", {
+            size: "invisible"
+          });
+        }
+
+        const e164Phone = formatKoreanE164(rawPhone);
+        confirmationResult = await signInWithPhoneNumber(fbAuth, e164Phone, recaptchaVerifier);
+
+        document.getElementById("smsCodeBox").classList.remove("hidden");
+        statusEl.innerHTML = `<span class="text-blue-600 font-bold">📩 문자로 발송된 6자리 인증번호를 입력해 주세요.</span>`;
+        sendBtn.textContent = "재발송";
+      } catch (err) {
+        console.error("SMS 발송 오류:", err);
+        let guideMsg = err.message;
+        if (err.code === "auth/unauthorized-domain") {
+          guideMsg = "현재 도메인이 Firebase '승인된 도메인'에 등록되지 않았습니다.";
+        } else if (err.code === "auth/billing-not-enabled") {
+          guideMsg = "Firebase 콘솔에서 Blaze 요금제 활성화가 필요합니다.";
+        }
+        statusEl.innerHTML = `<span class="text-rose-600 font-bold">발송 실패: ${guideMsg}</span>`;
+      } finally {
+        sendBtn.disabled = false;
+      }
+    };
+
+    window.verifySmsCode = async function() {
+      const code = document.getElementById("regSmsCode").value.trim();
+      const statusEl = document.getElementById("phoneAuthStatus");
+      const verifyBtn = document.getElementById("verifySmsBtn");
+
+      if (code.length !== 6) {
+        showToast("6자리 인증번호를 입력해 주세요.");
+        return;
+      }
+
+      if (!confirmationResult) {
+        showToast("먼저 인증번호 발송 버튼을 눌러주세요.");
+        return;
+      }
+
+      try {
+        verifyBtn.disabled = true;
+        const result = await confirmationResult.confirm(code);
+        state.isPhoneVerified = true;
+        state.firebaseUid = result.user.uid;
+        statusEl.innerHTML = `<span class="text-emerald-600 font-bold">✅ 휴대폰 번호 인증이 완료되었습니다!</span>`;
+        verifyBtn.textContent = "인증완료";
+      } catch (err) {
+        console.error("인증 확인 오류:", err);
+        verifyBtn.disabled = false;
+        statusEl.innerHTML = `<span class="text-rose-600 font-bold">인증번호가 일치하지 않습니다. 다시 확인해 주세요.</span>`;
+      }
+    };
+
+    // ---------------------------------------------------------------------
+    // 그룹 입장 처리
+    // ---------------------------------------------------------------------
+    window.enterFamilyGroup = async function() {
+      const name = document.getElementById("regName").value.trim();
+      const phone = document.getElementById("regPhone").value.trim();
+      const groupCode = document.getElementById("regInviteCode").value.trim().toUpperCase();
+
+      if (!name) {
+        showToast("내 이름을 입력해 주세요.");
+        return;
+      }
+      if (!state.isPhoneVerified || !state.firebaseUid) {
+        showToast("먼저 휴대폰 번호 SMS 인증을 완료해 주세요.");
+        return;
+      }
+      if (groupCode.length < 4) {
+        showToast("4자리 이상의 그룹 초대 코드를 입력해 주세요.");
+        return;
+      }
+
+      const enterBtn = document.getElementById("enterGroupBtn");
+      enterBtn.disabled = true;
+      enterBtn.textContent = "그룹 연결 중...";
+
+      try {
+        const profileMeta = PROFILE_TYPES.find(p => p.id === state.selectedProfileId) || PROFILE_TYPES[0];
+        state.currentUser = {
+          uid: state.firebaseUid,
+          name,
+          phone,
+          profileId: profileMeta.id,
+          profileLabel: profileMeta.label,
+          emoji: profileMeta.emoji,
+          color: profileMeta.color,
+          groupCode,
+          joinedAt: Date.now()
+        };
+
+        document.getElementById("authScreen").classList.add("hidden");
+        document.getElementById("mapScreen").classList.remove("hidden");
+        document.getElementById("activeGroupCodeLabel").textContent = groupCode;
+
+        await startLiveFirebaseSession();
+      } catch (err) {
+        console.error("그룹 입장 오류:", err);
+        showToast("그룹 입장 중 오류가 발생했습니다: " + err.message);
+      } finally {
+        enterBtn.disabled = false;
+        enterBtn.textContent = "그룹 입장하고 지도 열기";
+      }
+    };
+
+    // ---------------------------------------------------------------------
+    // Firebase Firestore 실시간 위치 + 1분 말풍선 + 자동 그룹 해제
+    // ---------------------------------------------------------------------
+    async function startLiveFirebaseSession() {
+      const { uid, name, phone, profileId, profileLabel, emoji, color, groupCode, joinedAt } = state.currentUser;
+      const groupDocRef = doc(fbDb, "groups", groupCode);
+      const myMemberRef = doc(fbDb, "groups", groupCode, "members", uid);
+
+      // 그룹 메타 문서 확인/초기화
+      const groupSnap = await getDoc(groupDocRef);
+      if (!groupSnap.exists()) {
+        await setDoc(groupDocRef, {
+          code: groupCode,
+          hadMultipleMembers: false,
+          createdAt: serverTimestamp()
+        });
+      } else {
+        state.hadMultipleMembers = Boolean(groupSnap.data().hadMultipleMembers);
+      }
+
+      // 기본 좌표 (서울 시청 기준, GPS 수신 즉시 실제 위치로 갱신됨)
+      const defaultLat = 37.5665;
+      const defaultLng = 126.9780;
+
+      await setDoc(myMemberRef, {
+        uid, name, phone, profileId, profileLabel, emoji, color,
+        lat: defaultLat,
+        lng: defaultLng,
+        joinedAt,
+        updatedAt: serverTimestamp()
+      });
+
+      initNaverMap(defaultLat, defaultLng);
+
+      // 실시간 GPS 위치 추적
+      if ("geolocation" in navigator) {
+        state.watchId = navigator.geolocation.watchPosition(
+          async (pos) => {
+            const { latitude, longitude } = pos.coords;
+            await setDoc(myMemberRef, {
+              lat: latitude,
+              lng: longitude,
+              updatedAt: serverTimestamp()
+            }, { merge: true });
+
+            if (!state.initialCentered && state.naverMap && window.naver) {
+              state.initialCentered = true;
+              state.naverMap.setCenter(new naver.maps.LatLng(latitude, longitude));
+            }
+          },
+          (err) => {
+            console.warn("GPS 위치 수신 대기:", err.message);
+            showToast("스마트폰 위치(GPS) 권한을 허용해 주세요.");
+          },
+          { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+        );
+      }
+
+      // 그룹 메타 실시간 구독 (2명 이상 도달 여부 동기화)
+      state.unsubGroupMeta = onSnapshot(groupDocRef, (snap) => {
+        if (snap.exists() && snap.data().hadMultipleMembers) {
+          state.hadMultipleMembers = true;
+        }
+      });
+
+      // 그룹 구성원 실시간 구독 (2명 이상 유지 & 1명 잔류 시 자동 그룹 해제 규칙)
+      const membersCol = collection(fbDb, "groups", groupCode, "members");
+      state.unsubMembers = onSnapshot(membersCol, async (snapshot) => {
+        if (state.isDissolving) return;
+
+        const list = [];
+        snapshot.forEach(d => list.push(d.data()));
+        state.members = list;
+
+        if (list.length >= 2 && !state.hadMultipleMembers) {
+          state.hadMultipleMembers = true;
+          await setDoc(groupDocRef, { hadMultipleMembers: true }, { merge: true });
+        }
+
+        // 핵심 규칙: 2명 이상이 되었다가 퇴장 등으로 1명만 남으면 자동 그룹 해제
+        if (state.hadMultipleMembers && list.length === 1 && list[0].uid === uid) {
+          state.isDissolving = true;
+          await cleanupAndDissolveGroup(groupCode, uid);
+          return;
+        }
+
+        updateGroupHeaderUI();
+        renderAllMapPinsAndBubbles();
+      });
+
+      // 그룹 전체 메시지 실시간 구독 (가입 시점 이후 시간순 누적)
+      const msgsQuery = query(collection(fbDb, "groups", groupCode, "messages"), orderBy("createdAt", "asc"));
+      state.unsubMessages = onSnapshot(msgsQuery, (snapshot) => {
+        const allMsgs = [];
+        snapshot.forEach(d => {
+          const data = d.data();
+          if ((data.createdAt || 0) >= state.currentUser.joinedAt - 3000) {
+            allMsgs.push({ id: d.id, ...data });
+          }
+        });
+
+        const prevLen = state.messages.length;
+        state.messages = allMsgs;
+
+        if (!state.isChatOpen && allMsgs.length > prevLen) {
+          const lastMsg = allMsgs[allMsgs.length - 1];
+          if (lastMsg && lastMsg.senderId !== uid) {
+            state.unreadCount += (allMsgs.length - prevLen);
+            updateUnreadBadge();
+          }
+        }
+
+        renderAllMapPinsAndBubbles();
+        if (state.isChatOpen) renderChatHistory();
+      });
+    }
+
+    // 1명만 남았을 때 Firestore 남은 위치/메시지 정리 후 자동 해제 모달 표시
+    async function cleanupAndDissolveGroup(groupCode, myUid) {
+      stopAllSubscriptions();
+      try {
+        await deleteDoc(doc(fbDb, "groups", groupCode, "members", myUid));
+        const msgsSnap = await getDocs(collection(fbDb, "groups", groupCode, "messages"));
+        const batch = writeBatch(fbDb);
+        msgsSnap.forEach(m => batch.delete(m.ref));
+        batch.delete(doc(fbDb, "groups", groupCode));
+        await batch.commit();
+      } catch (e) {
+        console.error("그룹 자동 정리 중 오류:", e);
+      }
+      document.getElementById("groupDissolvedModal").classList.remove("hidden");
+    }
+
+    // ---------------------------------------------------------------------
+    // 네이버 지도 API v3 초기화 및 커스텀 HTML 마커(프로필 + 1분 말풍선)
+    // ---------------------------------------------------------------------
+    function initNaverMap(centerLat, centerLng) {
+      if (!window.naver || !window.naver.maps) {
+        document.getElementById("mapErrorOverlay").classList.remove("hidden");
+        return;
+      }
+
+      document.getElementById("mapErrorOverlay").classList.add("hidden");
+      state.naverMap = new naver.maps.Map("naverMapContainer", {
+        center: new naver.maps.LatLng(centerLat, centerLng),
+        zoom: 16,
+        zoomControl: false,
+        mapDataControl: false
+      });
+      renderAllMapPinsAndBubbles();
+    }
+
+    function buildMemberPinHtml(member, activeMsg, currentTime) {
+      const isMe = state.currentUser && member.uid === state.currentUser.uid;
+      let bubbleHtml = "";
+
+      if (activeMsg) {
+        const totalLife = Math.max(1000, activeMsg.expiresAt - activeMsg.createdAt);
+        const remainingMs = Math.max(0, activeMsg.expiresAt - currentTime);
+        const remainingSec = Math.ceil(remainingMs / 1000);
+        const progressPct = Math.max(0, Math.min(100, (remainingMs / totalLife) * 100));
+
+        const bubbleBg = isMe ? "bg-blue-600 text-white speech-tail-me" : "bg-white text-slate-900 border border-slate-200";
+        const timerColor = isMe ? "text-blue-100" : "text-rose-500";
+        const barBg = isMe ? "bg-blue-400" : "bg-slate-100";
+        const barFill = isMe ? "bg-white" : "bg-blue-600";
+
+        bubbleHtml = `
+          <div class="bubble-enter speech-tail ${bubbleBg} absolute bottom-[68px] left-1/2 -translate-x-1/2 w-max max-w-[210px] px-3.5 py-2.5 rounded-2xl shadow-xl pointer-events-auto">
+            <p class="text-xs font-semibold leading-snug break-words">${escapeHtml(activeMsg.text)}</p>
+            <div class="flex items-center justify-between gap-2 mt-1.5">
+              <div class="flex-1 h-1 ${barBg} rounded-full overflow-hidden">
+                <div class="h-full ${barFill}" style="width: ${progressPct}%"></div>
+              </div>
+              <span class="text-[10px] font-bold ${timerColor} tabular-nums">${remainingSec}초</span>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="relative flex flex-col items-center">
+          ${bubbleHtml}
+          <div class="relative flex flex-col items-center">
+            ${isMe ? `<div class="gps-ring absolute w-14 h-14 rounded-full bg-blue-500/30"></div>` : ""}
+            <div class="relative w-12 h-12 rounded-full bg-white shadow-lg flex items-center justify-center text-2xl border-[3px]" style="border-color: ${member.color || "#2563eb"}">
+              <span>${member.emoji}</span>
+              <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white"></span>
+            </div>
+            <div class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/85 text-white text-[11px] font-bold shadow whitespace-nowrap">
+              ${escapeHtml(member.name)}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAllMapPinsAndBubbles() {
+      if (!state.naverMap || !window.naver || !window.naver.maps) return;
+
+      const currentTime = Date.now();
+      const activeUids = new Set(state.members.map(m => m.uid));
+
+      // 나간 구성원 마커 즉시 제거
+      Object.keys(state.naverMarkers).forEach(uid => {
+        if (!activeUids.has(uid)) {
+          state.naverMarkers[uid].setMap(null);
+          delete state.naverMarkers[uid];
+        }
+      });
+
+      // 현재 구성원 마커 갱신
+      state.members.forEach(m => {
+        const activeMsg = getLatestActiveBubble(m.uid, currentTime);
+        const pos = new naver.maps.LatLng(m.lat, m.lng);
+        const htmlContent = buildMemberPinHtml(m, activeMsg, currentTime);
+
+        if (!state.naverMarkers[m.uid]) {
+          state.naverMarkers[m.uid] = new naver.maps.Marker({
+            position: pos,
+            map: state.naverMap,
+            icon: {
+              content: htmlContent,
+              anchor: new naver.maps.Point(28, 34)
+            }
+          });
+        } else {
+          state.naverMarkers[m.uid].setPosition(pos);
+          state.naverMarkers[m.uid].setIcon({
+            content: htmlContent,
+            anchor: new naver.maps.Point(28, 34)
+          });
+        }
+      });
+    }
+
+    function getLatestActiveBubble(senderId, currentTime) {
+      const valid = state.messages.filter(msg => msg.senderId === senderId && msg.expiresAt > currentTime);
+      return valid.length > 0 ? valid[valid.length - 1] : null;
+    }
+
+    // 1초 주기로 지도 위 60초 카운트다운 및 자동 소멸 갱신
+    setInterval(() => {
+      if (!state.currentUser) return;
+      renderAllMapPinsAndBubbles();
+      if (state.isChatOpen) renderChatHistory();
+    }, 1000);
+
+    // ---------------------------------------------------------------------
+    // 메시지 전송 (지도 위 60초 말풍선 + 전체 대화창 시간순 누적)
+    // ---------------------------------------------------------------------
+    async function postMessage(text) {
+      const trimmed = text.trim();
+      if (!trimmed || !state.currentUser) return;
+
+      const now = Date.now();
+      const msgPayload = {
+        senderId: state.currentUser.uid,
+        senderName: state.currentUser.name,
+        senderEmoji: state.currentUser.emoji,
+        text: trimmed,
+        createdAt: now,
+        expiresAt: now + 60000 // 정확히 1분(60,000ms) 후 지도에서 자동 소멸
+      };
+
+      await addDoc(collection(fbDb, "groups", state.currentUser.groupCode, "messages"), msgPayload);
+    }
+
+    window.handleMapMessageSubmit = function(e) {
+      e.preventDefault();
+      const input = document.getElementById("mapMessageInput");
+      if (!input.value.trim()) return;
+      postMessage(input.value);
+      input.value = "";
+      focusOnMe();
+    };
+
+    window.handleDrawerMessageSubmit = function(e) {
+      e.preventDefault();
+      const input = document.getElementById("drawerMessageInput");
+      if (!input.value.trim()) return;
+      postMessage(input.value);
+      input.value = "";
+    };
+
+    window.sendQuickMessage = function(phrase) {
+      postMessage(phrase);
+      focusOnMe();
+    };
+
+    // ---------------------------------------------------------------------
+    // '메시지 확인' 전체 채팅 내역 창 렌더링
+    // ---------------------------------------------------------------------
+    window.openChatDrawer = function() {
+      state.isChatOpen = true;
+      state.unreadCount = 0;
+      updateUnreadBadge();
+      document.getElementById("chatDrawer").classList.remove("hidden");
+      renderChatHistory();
+    };
+
+    window.closeChatDrawer = function() {
+      state.isChatOpen = false;
+      document.getElementById("chatDrawer").classList.add("hidden");
+    };
+
+    function updateUnreadBadge() {
+      const badge = document.getElementById("unreadBadge");
+      if (state.unreadCount > 0) {
+        badge.textContent = state.unreadCount;
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
+
+    function renderChatHistory() {
+      const listEl = document.getElementById("chatHistoryList");
+      const countBadge = document.getElementById("totalMsgCountBadge");
+      const currentTime = Date.now();
+
+      countBadge.textContent = `${state.messages.length}건`;
+
+      const headerBanner = `
+        <div class="flex justify-center my-1">
+          <span class="px-3 py-1 rounded-full bg-slate-200/80 text-slate-600 text-[11px] font-medium">
+            그룹 입장 이후 전체 대화 기록 (시간순)
+          </span>
+        </div>
+      `;
+
+      const rows = state.messages.map(msg => {
+        const isMe = state.currentUser && msg.senderId === state.currentUser.uid;
+        const isLive = msg.expiresAt > currentTime;
+        const timeText = formatClockTime(msg.createdAt);
+
+        const statusBadge = isLive
+          ? `<span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">🟢 지도에 표시 중</span>`
+          : `<span class="text-[10px] text-slate-400">지도에서 사라짐</span>`;
+
+        if (isMe) {
+          return `
+            <div class="flex flex-col items-end">
+              <div class="flex items-center gap-1.5 mb-1">
+                ${statusBadge}
+                <span class="text-[11px] font-semibold text-slate-600">${escapeHtml(msg.senderName)}</span>
+              </div>
+              <div class="flex items-end gap-1.5 max-w-[82%]">
+                <span class="text-[10px] text-slate-400 shrink-0">${timeText}</span>
+                <div class="bg-blue-600 text-white px-3.5 py-2.5 rounded-2xl rounded-tr-xs text-sm shadow-2xs leading-relaxed">
+                  ${escapeHtml(msg.text)}
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="flex items-start gap-2.5">
+            <div class="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-lg shrink-0 shadow-2xs">
+              ${msg.senderEmoji || "👤"}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5 mb-1">
+                <span class="text-xs font-bold text-slate-800">${escapeHtml(msg.senderName)}</span>
+                ${statusBadge}
+              </div>
+              <div class="flex items-end gap-1.5 max-w-[88%]">
+                <div class="bg-white text-slate-800 border border-slate-200/80 px-3.5 py-2.5 rounded-2xl rounded-tl-xs text-sm shadow-2xs leading-relaxed">
+                  ${escapeHtml(msg.text)}
+                </div>
+                <span class="text-[10px] text-slate-400 shrink-0">${timeText}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      listEl.innerHTML = headerBanner + rows;
+      listEl.scrollTop = listEl.scrollHeight;
+    }
+
+    // ---------------------------------------------------------------------
+    // 상단 헤더 & 구성원 바 & 초대 모달 & 나가기(퇴장) 처리
+    // ---------------------------------------------------------------------
+    function updateGroupHeaderUI() {
+      const count = state.members.length;
+      document.getElementById("memberCountBadge").textContent = `${count}명 참여중`;
+
+      const subtext = document.getElementById("groupStatusSubtext");
+      if (count >= 2) {
+        subtext.textContent = "2명 이상 연결됨 • 전원 실시간 위치 확인 가능";
+      } else {
+        subtext.textContent = "가족 합류 대기 중 • 상단 '초대' 버튼으로 링크 공유";
+      }
+
+      const bar = document.getElementById("memberQuickBar");
+      bar.innerHTML = state.members.map(m => `
+        <button type="button" onclick="focusOnMember('${m.uid}')"
+          class="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200/80 transition">
+          <span class="text-sm">${m.emoji}</span>
+          <span class="text-xs font-semibold text-slate-700">${escapeHtml(m.name)}</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+        </button>
+      `).join("");
+    }
+
+    window.focusOnMember = function(uid) {
+      const target = state.members.find(m => m.uid === uid);
+      if (!target) return;
+
+      if (state.naverMap && window.naver && window.naver.maps) {
+        state.naverMap.panTo(new naver.maps.LatLng(target.lat, target.lng));
+      }
+      showToast(`${target.emoji} ${target.name}님의 위치로 이동했습니다.`);
+    };
+
+    window.focusOnMe = function() {
+      if (!state.currentUser) return;
+      window.focusOnMember(state.currentUser.uid);
+    };
+
+    // 초대 모달 열기/복사/공유
+    window.openInviteModal = function() {
+      const code = state.currentUser.groupCode;
+      const baseUrl = window.location.origin + window.location.pathname;
+      const inviteUrl = `${baseUrl}?invite=${encodeURIComponent(code)}`;
+
+      document.getElementById("modalInviteCodeText").textContent = code;
+      document.getElementById("modalInviteLinkInput").value = inviteUrl;
+      document.getElementById("inviteModal").classList.remove("hidden");
+    };
+
+    window.closeInviteModal = function() {
+      document.getElementById("inviteModal").classList.add("hidden");
+    };
+
+    window.copyInviteCode = function() {
+      copyTextToClipboard(state.currentUser.groupCode, "초대 코드가 복사되었습니다!");
+    };
+
+    window.copyInviteLink = function() {
+      const url = document.getElementById("modalInviteLinkInput").value;
+      copyTextToClipboard(url, "초대 링크가 복사되었습니다! 가족 단톡방에 붙여넣으세요.");
+    };
+
+    window.shareInviteNative = function() {
+      const code = state.currentUser.groupCode;
+      const url = document.getElementById("modalInviteLinkInput").value;
+      if (navigator.share) {
+        navigator.share({
+          title: "우리집 지도톡 가족 초대",
+          text: `우리 가족 실시간 위치 & 지도 말풍선 그룹(코드: ${code})에 참여하세요!`,
+          url
+        }).catch(() => {});
+      } else {
+        copyInviteLink();
+      }
+    };
+
+    function copyTextToClipboard(text, successMsg) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg));
+      } else {
+        const temp = document.createElement("textarea");
+        temp.value = text;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand("copy");
+        document.body.removeChild(temp);
+        showToast(successMsg);
+      }
+    }
+
+    // 나가기 모달 및 실행 (본인 프로필만 지도에서 즉시 삭제, 방 폭파 불가)
+    window.openLeaveConfirmModal = function() {
+      document.getElementById("leaveConfirmModal").classList.remove("hidden");
+    };
+
+    window.closeLeaveConfirmModal = function() {
+      document.getElementById("leaveConfirmModal").classList.add("hidden");
+    };
+
+    window.confirmLeaveGroup = async function() {
+      closeLeaveConfirmModal();
+      const { uid, groupCode } = state.currentUser;
+      stopAllSubscriptions();
+
+      try {
+        await deleteDoc(doc(fbDb, "groups", groupCode, "members", uid));
+      } catch (err) {
+        console.error("퇴장 처리 오류:", err);
+      }
+
+      resetToOnboardingScreen("그룹에서 나갔습니다. 지도에서 내 프로필이 삭제되었습니다.");
+    };
+
+    window.acknowledgeGroupDissolved = function() {
+      document.getElementById("groupDissolvedModal").classList.add("hidden");
+      resetToOnboardingScreen("그룹이 자동 해제되어 초기 화면으로 돌아왔습니다.");
+    };
+
+    function stopAllSubscriptions() {
+      if (state.watchId !== null && "geolocation" in navigator) {
+        navigator.geolocation.clearWatch(state.watchId);
+        state.watchId = null;
+      }
+      if (state.unsubGroupMeta) { state.unsubGroupMeta(); state.unsubGroupMeta = null; }
+      if (state.unsubMembers) { state.unsubMembers(); state.unsubMembers = null; }
+      if (state.unsubMessages) { state.unsubMessages(); state.unsubMessages = null; }
+    }
+
+    function resetToOnboardingScreen(toastMsg) {
+      Object.values(state.naverMarkers).forEach(marker => marker.setMap(null));
+      state.naverMarkers = {};
+      state.currentUser = null;
+      state.members = [];
+      state.messages = [];
+      state.hadMultipleMembers = false;
+      state.isDissolving = false;
+      state.initialCentered = false;
+      state.unreadCount = 0;
+      state.isChatOpen = false;
+
+      document.getElementById("chatDrawer").classList.add("hidden");
+      document.getElementById("mapScreen").classList.add("hidden");
+      document.getElementById("authScreen").classList.remove("hidden");
+      showToast(toastMsg);
+    }
+
+    // ---------------------------------------------------------------------
+    // 공통 유틸리티
+    // ---------------------------------------------------------------------
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = document.getElementById("toastBanner");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => el.classList.add("hidden"), 2800);
+    }
+
+    function formatClockTime(ts) {
+      const d = new Date(ts);
+      const h = d.getHours();
+      const m = String(d.getMinutes()).padStart(2, "0");
+      const ampm = h >= 12 ? "오후" : "오전";
+      return `${ampm} ${h % 12 || 12}:${m}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, ch => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[ch]));
+    }
+
+    initOnboardingUI();
+  </script>
+</body>
+</html>
