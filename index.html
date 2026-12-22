@@ -9,9 +9,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <!-- 네이버 클라우드 플랫폼 Maps API v3 (Client ID 적용 완료) -->
-  <script type="text/javascript" src="https://oapi.map.naver.com/openapi/v3/maps.js?ncpClientId=q6n4jxsgmy"></script>
-
   <style>
     * {
       font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -116,7 +113,7 @@
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="text-base shrink-0">✅</span>
                   <div class="min-w-0">
-                    <p id="verifiedPhoneDisplay" class="text-xs font-extrabold text-emerald-800 truncate">010-0000-0000 번호 인증 완료됨</p>
+                    <p id="verifiedPhoneDisplay" class="text-xs font-extrabold text-emerald-800 truncate">010-0000-0000 인증 완료됨</p>
                     <p class="text-[11px] text-emerald-600">로그인 유지 중 • 추가 문자 인증 없이 바로 입장 가능</p>
                   </div>
                 </div>
@@ -126,7 +123,7 @@
                 </button>
               </div>
 
-              <!-- [상태 B] 최초 가입 시에만 표시되는 SMS 인증 입력칸 (모바일 화면 잘림 방지 flex-1 min-w-0 적용) -->
+              <!-- [상태 B] 최초 가입 시에만 표시되는 SMS 인증 입력칸 -->
               <div id="unverifiedSmsBox">
                 <div class="flex items-stretch gap-1.5 w-full">
                   <input id="regPhone" type="tel" inputmode="numeric" placeholder="01012345678"
@@ -228,13 +225,27 @@
             <!-- JS로 렌더링 -->
           </div>
         </div>
+
+        <!-- 네이버 지도 인증/도메인 미등록 오류 시 친절한 등록 안내 배너 -->
+        <div id="naverAuthErrorBanner" class="hidden mt-2 bg-rose-600 text-white rounded-2xl p-3 shadow-xl pointer-events-auto border border-rose-400">
+          <div class="flex items-start justify-between gap-2">
+            <div class="text-xs leading-relaxed">
+              <p class="font-extrabold">⚠️ 네이버 지도 인증 실패 (Web 서비스 URL 확인 필요)</p>
+              <p class="mt-0.5 text-rose-100">
+                네이버 클라우드 콘솔 &gt; Maps &gt; Web 서비스 URL에 아래 주소를 등록해 주세요:
+              </p>
+              <code id="currentOriginText" class="block mt-1 px-2 py-1 rounded bg-rose-800/80 font-mono text-[11px] select-all"></code>
+            </div>
+            <button type="button" onclick="document.getElementById('naverAuthErrorBanner').classList.add('hidden')" class="text-rose-200 hover:text-white text-sm font-bold px-1">✕</button>
+          </div>
+        </div>
       </header>
 
       <!-- 메인 네이버 지도 뷰포트 -->
       <main id="mapViewport" class="relative flex-1 w-full h-full bg-[#eef2f6] overflow-hidden">
-        <div id="naverMapContainer" class="w-full h-full"></div>
+        <div id="naverMapContainer" class="w-full h-full" style="width: 100%; height: 100%;"></div>
 
-        <!-- 샌드박스 미리보기 또는 도메인 미등록 시 작동하는 폴백 인터랙티브 지도 -->
+        <!-- 샌드박스 미리보기 또는 스크립트 미로드 시 작동하는 폴백 인터랙티브 지도 -->
         <div id="fallbackMapContainer" class="hidden absolute inset-0 z-10 bg-[#eef2f6] overflow-hidden">
           <svg class="w-full h-full" viewBox="0 0 800 1000" preserveAspectRatio="xMidYMid slice">
             <rect width="800" height="1000" fill="#f1f5f9"/>
@@ -246,20 +257,18 @@
               <line x1="180" y1="0" x2="180" y2="1000"/>
               <line x1="620" y1="0" x2="620" y2="1000"/>
             </g>
-            <text x="400" y="135" font-size="13" font-weight="700" fill="#64748b" text-anchor="middle">에디터 미리보기 지도 모드 (실제 Vercel 도메인에서는 네이버 지도가 표시됩니다)</text>
+            <text id="fallbackMapNotice" x="400" y="160" font-size="13" font-weight="700" fill="#64748b" text-anchor="middle">지도 데이터를 불러오는 중입니다...</text>
           </svg>
           <div id="fallbackPinsLayer" class="absolute inset-0 pointer-events-none"></div>
         </div>
 
-        <!-- 우측 플로팅 지도 컨트롤 (내 위치 이동 & '메시지 확인' 버튼) -->
+        <!-- 우측 플로팅 지도 컨트롤 ('🎯 내 위치' & '🗂️ 메시지 확인') -->
         <div class="absolute right-3 bottom-36 z-20 flex flex-col items-end gap-2.5">
           <!-- 내 위치로 이동 버튼 -->
           <button type="button" onclick="focusOnMe()" title="내 현재 위치로 이동"
-            class="w-11 h-11 bg-white/95 backdrop-blur rounded-2xl shadow-lg border border-slate-200 flex items-center justify-center text-blue-600 hover:bg-blue-50 active:scale-95 transition">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="3.5" stroke-width="2.2"/>
-              <path stroke-linecap="round" stroke-width="2.2" d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
-            </svg>
+            class="bg-white/95 backdrop-blur hover:bg-blue-50 active:scale-95 text-blue-600 px-3.5 py-2.5 rounded-2xl shadow-lg border border-slate-200 flex items-center gap-1.5 transition">
+            <span class="text-sm">🎯</span>
+            <span class="text-xs font-bold text-slate-800">내 위치</span>
           </button>
 
           <!-- 우측 하단 핵심 버튼: '메시지 확인' 전체 채팅창 열기 -->
@@ -275,10 +284,10 @@
       <!-- 하단 빠른 상용구 + 지도 말풍선 메시지 입력 바 -->
       <footer class="relative z-20 bg-white border-t border-slate-200 px-3 pt-2 pb-4 sm:pb-5 shadow-[0_-8px_24px_rgba(15,23,42,0.06)]">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar mb-2">
-          <button type="button" onclick="sendQuickMessage('지금 출발해요! 🚗')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">지금 출발해요! 🚗</button>
-          <button type="button" onclick="sendQuickMessage('거의 다 왔어 👍')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">거의 다 왔어 👍</button>
-          <button type="button" onclick="sendQuickMessage('어디야? 📍')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">어디야? 📍</button>
-          <button type="button" onclick="sendQuickMessage('집 도착! 🏠')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">집 도착! 🏠</button>
+          <button type="button" onclick="sendQuickMessage('지금 출발해요!')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">지금 출발해요!</button>
+          <button type="button" onclick="sendQuickMessage('거의 다 왔어요')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">거의 다 왔어요</button>
+          <button type="button" onclick="sendQuickMessage('집에 도착!')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">집에 도착!</button>
+          <button type="button" onclick="sendQuickMessage('어디쯤이야?')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">어디쯤이야?</button>
         </div>
 
         <form onsubmit="handleMapMessageSubmit(event)" class="flex items-center gap-2">
@@ -421,7 +430,75 @@
 
   </div>
 
-  <!-- Firebase SDK & 영구 로그인 세션 유지(browserLocalPersistence) 적용 -->
+  <!-- =====================================================================
+       네이버 지도 API v3 동적 로더 (ncpKeyId 우선 로드 -> 실패 시 ncpClientId 폴백)
+       ===================================================================== -->
+  <script>
+    window.__naverMapSdkState = {
+      loaded: false,
+      authFailed: false,
+      usedParam: ""
+    };
+
+    // 네이버 지도 공식 인증 실패 콜백 감지
+    window.navermap_authFailure = function() {
+      console.error("[NaverMap] 인증 실패 (param:", window.__naverMapSdkState.usedParam, ")");
+      window.__naverMapSdkState.authFailed = true;
+
+      // 최신 ncpKeyId로 인증이 거절된 경우 구버전 ncpClientId로 한 번 자동 폴백 시도
+      if (window.__naverMapSdkState.usedParam === "ncpKeyId" && !window.__naverMapSdkState.triedFallback) {
+        window.__naverMapSdkState.triedFallback = true;
+        window.__naverMapSdkState.authFailed = false;
+        loadNaverMapScript("ncpClientId");
+        return;
+      }
+
+      const banner = document.getElementById("naverAuthErrorBanner");
+      const originEl = document.getElementById("currentOriginText");
+      if (banner && originEl) {
+        originEl.textContent = window.location.origin;
+        banner.classList.remove("hidden");
+      }
+      if (typeof window.__enableFallbackMapMode === "function") {
+        window.__enableFallbackMapMode("네이버 지도 인증 실패: 상단 배너의 주소를 NCP 콘솔에 등록해 주세요.");
+      }
+    };
+
+    function loadNaverMapScript(paramName) {
+      const oldScript = document.getElementById("naver-map-sdk-script");
+      if (oldScript) oldScript.remove();
+
+      window.__naverMapSdkState.usedParam = paramName;
+      const script = document.createElement("script");
+      script.id = "naver-map-sdk-script";
+      script.type = "text/javascript";
+      script.src = `https://oapi.map.naver.com/openapi/v3/maps.js?${paramName}=q6n4jxsgmy`;
+      script.onload = function() {
+        if (window.naver && window.naver.maps && !window.__naverMapSdkState.authFailed) {
+          window.__naverMapSdkState.loaded = true;
+          if (typeof window.__onNaverMapSdkReady === "function") {
+            window.__onNaverMapSdkReady();
+          }
+        }
+      };
+      script.onerror = function() {
+        if (paramName === "ncpKeyId" && !window.__naverMapSdkState.triedFallback) {
+          window.__naverMapSdkState.triedFallback = true;
+          loadNaverMapScript("ncpClientId");
+        } else if (typeof window.__enableFallbackMapMode === "function") {
+          window.__enableFallbackMapMode("네이버 지도 스크립트를 불러오지 못했습니다. 네트워크 및 도메인 설정을 확인해 주세요.");
+        }
+      };
+      document.head.appendChild(script);
+    }
+
+    // 최신 NCP 규격 ncpKeyId로 우선 로드 시작
+    loadNaverMapScript("ncpKeyId");
+  </script>
+
+  <!-- =====================================================================
+       Firebase SDK & 영구 로그인 세션 유지(browserLocalPersistence) 적용
+       ===================================================================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import {
@@ -490,8 +567,27 @@
       unsubMessages: null,
       naverMap: null,
       naverMarkers: {},
+      lastCenterLat: 37.5665,
+      lastCenterLng: 126.9780,
       initialCentered: false,
       useFallbackMap: false
+    };
+
+    // SDK 뒤늦은 로드 또는 폴백 전환 연결
+    window.__onNaverMapSdkReady = function() {
+      if (state.currentUser && !state.naverMap && !window.__naverMapSdkState.authFailed) {
+        state.useFallbackMap = false;
+        initNaverMap(state.lastCenterLat, state.lastCenterLng);
+      }
+    };
+
+    window.__enableFallbackMapMode = function(reasonText) {
+      state.useFallbackMap = true;
+      const fbContainer = document.getElementById("fallbackMapContainer");
+      const notice = document.getElementById("fallbackMapNotice");
+      if (fbContainer) fbContainer.classList.remove("hidden");
+      if (notice && reasonText) notice.textContent = reasonText;
+      renderAllMapPinsAndBubbles();
     };
 
     // ---------------------------------------------------------------------
@@ -505,7 +601,6 @@
         localStorage.setItem("where_are_we_verified_phone", state.verifiedPhoneFormatted);
         updatePhoneAuthUI();
       } else {
-        // 로컬에 저장된 이름/아이콘 복원
         const saved = loadSavedProfileMeta();
         if (saved && saved.name) {
           document.getElementById("regName").value = saved.name;
@@ -522,7 +617,7 @@
       if (state.isPhoneVerified && state.firebaseUid) {
         verifiedBox.classList.remove("hidden");
         unverifiedBox.classList.add("hidden");
-        phoneDisplay.textContent = `${state.verifiedPhoneFormatted || "휴대폰"} 번호 인증 완료됨`;
+        phoneDisplay.textContent = `${state.verifiedPhoneFormatted || "휴대폰"} 인증 완료됨`;
       } else {
         verifiedBox.classList.add("hidden");
         unverifiedBox.classList.remove("hidden");
@@ -706,7 +801,7 @@
     };
 
     // ---------------------------------------------------------------------
-    // 그룹 입장 처리 (기존 인증 세션이 있으면 SMS 없이 즉시 입장)
+    // 그룹 입장 처리 (입장 화면 숨김 -> 지도 화면 전환 직후 리사이즈 트리거 필수)
     // ---------------------------------------------------------------------
     window.enterFamilyGroup = async function() {
       const name = document.getElementById("regName").value.trim();
@@ -717,7 +812,6 @@
         return;
       }
 
-      // 에디터 미리보기(iframe) 환경일 때는 테스트 편의상 가상 인증 세션으로 동작
       if (!state.isPhoneVerified && isSandboxedPreview) {
         state.isPhoneVerified = true;
         state.firebaseUid = "preview_user_" + Math.floor(Math.random() * 10000);
@@ -754,11 +848,19 @@
           joinedAt: Date.now()
         };
 
-        document.getElementById("authScreen").classList.add("hidden");
-        document.getElementById("mapScreen").classList.remove("hidden");
+        // 1) 입장 화면 숨김 & 지도 화면 표시 전환
+        const authEl = document.getElementById("authScreen");
+        const mapEl = document.getElementById("mapScreen");
+        authEl.style.display = "none";
+        authEl.classList.add("hidden");
+        mapEl.classList.remove("hidden");
+        mapEl.style.display = "flex";
         document.getElementById("activeGroupCodeLabel").textContent = groupCode;
 
-        if (state.useFallbackMap) {
+        // 2) 브라우저 레이아웃 확정 후 네이버 지도 즉시 생성 및 강제 리사이즈
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+        if (state.useFallbackMap && isSandboxedPreview) {
           startSandboxedPreviewSession();
         } else {
           await startLiveFirebaseSession();
@@ -772,7 +874,6 @@
       }
     };
 
-    // 에디터 미리보기 전용 세션
     function startSandboxedPreviewSession() {
       const me = {
         ...state.currentUser,
@@ -796,6 +897,13 @@
       const groupDocRef = doc(fbDb, "groups", groupCode);
       const myMemberRef = doc(fbDb, "groups", groupCode, "members", uid);
 
+      // 기본 중심 좌표(서울 시청)로 지도를 가장 먼저 즉시 생성 (GPS 지연으로 지도 멈춤 방지)
+      const defaultLat = 37.5665;
+      const defaultLng = 126.9780;
+      state.lastCenterLat = defaultLat;
+      state.lastCenterLng = defaultLng;
+      initNaverMap(defaultLat, defaultLng);
+
       const groupSnap = await getDoc(groupDocRef);
       if (!groupSnap.exists()) {
         await setDoc(groupDocRef, {
@@ -807,9 +915,6 @@
         state.hadMultipleMembers = Boolean(groupSnap.data().hadMultipleMembers);
       }
 
-      const defaultLat = 37.5665;
-      const defaultLng = 126.9780;
-
       await setDoc(myMemberRef, {
         uid, name, phone, profileId, profileLabel, emoji, color,
         lat: defaultLat,
@@ -818,27 +923,28 @@
         updatedAt: serverTimestamp()
       });
 
-      initNaverMap(defaultLat, defaultLng);
-
-      // 실시간 GPS 위치 추적
+      // 실시간 GPS 위치 추적 -> 수신 시 내 위치로 중심 이동(panTo) 및 Firestore 업데이트
       if ("geolocation" in navigator) {
         state.watchId = navigator.geolocation.watchPosition(
           async (pos) => {
             const { latitude, longitude } = pos.coords;
+            state.lastCenterLat = latitude;
+            state.lastCenterLng = longitude;
+
             await setDoc(myMemberRef, {
               lat: latitude,
               lng: longitude,
               updatedAt: serverTimestamp()
             }, { merge: true });
 
-            if (!state.initialCentered && state.naverMap && window.naver) {
+            if (!state.initialCentered && state.naverMap && window.naver && window.naver.maps) {
               state.initialCentered = true;
-              state.naverMap.setCenter(new naver.maps.LatLng(latitude, longitude));
+              state.naverMap.panTo(new naver.maps.LatLng(latitude, longitude));
             }
           },
           (err) => {
             console.warn("GPS 위치 수신 대기:", err.message);
-            showToast("스마트폰 위치(GPS) 권한을 허용해 주세요.");
+            showToast("스마트폰 위치(GPS) 권한을 허용하면 내 위치로 이동합니다.");
           },
           { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
         );
@@ -919,23 +1025,49 @@
     }
 
     // ---------------------------------------------------------------------
-    // 네이버 지도 API v3 초기화 및 커스텀 HTML 마커(프로필 + 1분 말풍선)
+    // 네이버 지도 API v3 초기화 + 회색 타일 방지 강제 리사이즈 트리거
     // ---------------------------------------------------------------------
+    function triggerMapResizeRefresh() {
+      window.dispatchEvent(new Event("resize"));
+      if (state.naverMap && window.naver && window.naver.maps) {
+        naver.maps.Event.trigger(state.naverMap, "resize");
+      }
+    }
+
     function initNaverMap(centerLat, centerLng) {
+      if (window.__naverMapSdkState && window.__naverMapSdkState.authFailed) {
+        window.__enableFallbackMapMode("네이버 지도 인증 실패: 상단 배너의 주소를 NCP 콘솔에 등록해 주세요.");
+        return;
+      }
+
       if (state.useFallbackMap || !window.naver || !window.naver.maps) {
         state.useFallbackMap = true;
         document.getElementById("fallbackMapContainer").classList.remove("hidden");
+        const notice = document.getElementById("fallbackMapNotice");
+        if (notice) {
+          notice.textContent = isSandboxedPreview
+            ? "에디터 미리보기 지도 모드 (실제 Vercel 도메인에서는 네이버 지도가 표시됩니다)"
+            : "네이버 지도 SDK 로딩 대기 중입니다...";
+        }
         renderAllMapPinsAndBubbles();
         return;
       }
 
       document.getElementById("fallbackMapContainer").classList.add("hidden");
-      state.naverMap = new naver.maps.Map("naverMapContainer", {
+      const containerEl = document.getElementById("naverMapContainer");
+
+      state.naverMap = new naver.maps.Map(containerEl, {
         center: new naver.maps.LatLng(centerLat, centerLng),
         zoom: 16,
         zoomControl: false,
         mapDataControl: false
       });
+
+      // display: none -> flex 전환 직후 회색 화면 방지를 위해 다단계 리사이즈 실행
+      requestAnimationFrame(() => triggerMapResizeRefresh());
+      setTimeout(() => triggerMapResizeRefresh(), 120);
+      setTimeout(() => triggerMapResizeRefresh(), 450);
+
       renderAllMapPinsAndBubbles();
     }
 
@@ -1049,20 +1181,21 @@
     }, 1000);
 
     // ---------------------------------------------------------------------
-    // 메시지 전송 (지도 위 60초 말풍선 + 전체 대화창 시간순 누적)
+    // 메시지 전송 (지도 위 60초 말풍선 + 전체 대화창 시간순 누적 + member 최신 메시지 반영)
     // ---------------------------------------------------------------------
     async function postMessage(text) {
       const trimmed = text.trim();
       if (!trimmed || !state.currentUser) return;
 
       const now = Date.now();
+      const expiresAt = now + 60000; // 정확히 1분(60,000ms) 후 지도에서 자동 소멸
       const msgPayload = {
         senderId: state.currentUser.uid,
         senderName: state.currentUser.name,
         senderEmoji: state.currentUser.emoji,
         text: trimmed,
         createdAt: now,
-        expiresAt: now + 60000 // 정확히 1분(60,000ms) 후 지도에서 자동 소멸
+        expiresAt
       };
 
       if (state.useFallbackMap) {
@@ -1072,7 +1205,14 @@
         return;
       }
 
-      await addDoc(collection(fbDb, "groups", state.currentUser.groupCode, "messages"), msgPayload);
+      const { uid, groupCode } = state.currentUser;
+      await Promise.all([
+        addDoc(collection(fbDb, "groups", groupCode, "messages"), msgPayload),
+        setDoc(doc(fbDb, "groups", groupCode, "members", uid), {
+          latestMessage: { text: trimmed, createdAt: now, expiresAt },
+          updatedAt: serverTimestamp()
+        }, { merge: true })
+      ]);
     }
 
     window.handleMapMessageSubmit = function(e) {
@@ -1144,7 +1284,7 @@
         const timeText = formatClockTime(msg.createdAt);
 
         const statusBadge = isLive
-          ? `<span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">🟢 지도에 표시 중</span>`
+          ? `<span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">🟢 지도 표시 중</span>`
           : `<span class="text-[10px] text-slate-400">지도에서 사라짐</span>`;
 
         if (isMe) {
@@ -1324,6 +1464,10 @@
     function resetToOnboardingScreen(toastMsg) {
       Object.values(state.naverMarkers).forEach(marker => marker.setMap(null));
       state.naverMarkers = {};
+      if (state.naverMap && typeof state.naverMap.destroy === "function") {
+        state.naverMap.destroy();
+      }
+      state.naverMap = null;
       state.currentUser = null;
       state.members = [];
       state.messages = [];
@@ -1333,9 +1477,13 @@
       state.unreadCount = 0;
       state.isChatOpen = false;
 
+      const authEl = document.getElementById("authScreen");
+      const mapEl = document.getElementById("mapScreen");
       document.getElementById("chatDrawer").classList.add("hidden");
-      document.getElementById("mapScreen").classList.add("hidden");
-      document.getElementById("authScreen").classList.remove("hidden");
+      mapEl.classList.add("hidden");
+      mapEl.style.display = "none";
+      authEl.classList.remove("hidden");
+      authEl.style.display = "flex";
       updatePhoneAuthUI();
       showToast(toastMsg);
     }
