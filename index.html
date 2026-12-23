@@ -719,8 +719,8 @@
 
         <div class="mt-4 space-y-3">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">그룹 별칭 (나에게 표시될 이름)</label>
-            <input id="jcGroupNameInput" type="text" maxlength="14" placeholder="예: 우리 가족, 등산 모임, 여행팀"
+            <label class="block text-xs font-bold text-slate-700 mb-1">이 그룹에서 표시될 내 이름 (닉네임)</label>
+            <input id="jcGroupNameInput" type="text" maxlength="14" placeholder="비워두면 기본 프로필 이름이 사용됩니다"
               class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none" />
           </div>
 
@@ -1537,10 +1537,12 @@
             const memberDoc = await fbDb.collection("groups").doc(code).collection("members").doc(state.userProfile.uid).get();
             if (memberDoc.exists) {
               const allMembersSnap = await fbDb.collection("groups").doc(code).collection("members").get();
+              const memberData = memberDoc.data();
               validGroups.push({
                 code,
                 name: meta.name || `그룹 ${code}`,
-                joinedAt: memberDoc.data().joinedAt || meta.joinedAt || Date.now(),
+                displayNameInGroup: memberData.name || meta.displayNameInGroup || state.userProfile.name,
+                joinedAt: memberData.joinedAt || meta.joinedAt || Date.now(),
                 memberCount: allMembersSnap.size
               });
             } else {
@@ -1636,12 +1638,12 @@
 
         nameInput.value = "";
         if (mode === "create") {
-          badge.textContent = "새 그룹 만들기";
+          badge.textContent = "새 그룹 생성";
           title.textContent = "새 위치 공유 그룹 만들기";
           desc.textContent = "생성 즉시 내 그룹 목록에 추가되며 실시간 위치 공유가 시작됩니다.";
           regenBtn.classList.remove("hidden");
           codeInput.value = generateRandomCodeString();
-          nameInput.placeholder = "예: 우리 가족, 주말 캠핑팀";
+          nameInput.placeholder = `예: 아빠, 엄마 (비워두면 '${state.userProfile ? state.userProfile.name : "내 이름"}' 사용)`;
           submitBtn.textContent = "그룹 생성하고 입장";
         } else {
           badge.textContent = "초대 코드 가입";
@@ -1649,7 +1651,7 @@
           desc.textContent = "가족이나 모임에서 공유받은 초대 코드를 입력해 참여하세요.";
           regenBtn.classList.add("hidden");
           codeInput.value = prefillCode || "";
-          nameInput.placeholder = "예: 친가 가족, 동창 모임 (비워두면 코드명 사용)";
+          nameInput.placeholder = `예: 아빠, 큰아들 (비워두면 '${state.userProfile ? state.userProfile.name : "내 이름"}' 사용)`;
           submitBtn.textContent = "가입하고 지도 보기";
         }
 
@@ -1673,15 +1675,15 @@
 
       window.submitJoinOrCreateGroup = async function() {
         const code = document.getElementById("jcGroupCodeInput").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-        let groupAlias = document.getElementById("jcGroupNameInput").value.trim();
+        const customNickInGroup = document.getElementById("jcGroupNameInput").value.trim();
 
         if (code.length < 4) {
           showToast("4자리 이상의 영문/숫자 초대 코드를 입력해 주세요.");
           return;
         }
-        if (!groupAlias) {
-          groupAlias = `그룹 ${code}`;
-        }
+
+        const effectiveMemberName = customNickInGroup || (state.userProfile ? state.userProfile.name : "구성원");
+        const groupLabel = `그룹 ${code}`;
 
         const submitBtn = document.getElementById("jcSubmitBtn");
         submitBtn.disabled = true;
@@ -1691,11 +1693,12 @@
           const now = Date.now();
           const existingIdx = state.joinedGroups.findIndex(g => g.code === code);
           if (existingIdx >= 0) {
-            state.joinedGroups[existingIdx].name = groupAlias;
+            state.joinedGroups[existingIdx].displayNameInGroup = effectiveMemberName;
           } else {
             state.joinedGroups.push({
               code,
-              name: groupAlias,
+              name: groupLabel,
+              displayNameInGroup: effectiveMemberName,
               joinedAt: now,
               memberCount: 1
             });
@@ -1703,7 +1706,7 @@
           saveJoinedGroups();
 
           if (!state.useFallbackMap) {
-            const { uid, name, phone, profileId, profileLabel, emoji, color, customFaceDataUrl } = state.userProfile;
+            const { uid, phone, profileId, profileLabel, emoji, color, customFaceDataUrl } = state.userProfile;
             const groupDocRef = fbDb.collection("groups").doc(code);
             const groupSnap = await groupDocRef.get();
             if (!groupSnap.exists) {
@@ -1715,7 +1718,9 @@
             }
 
             await groupDocRef.collection("members").doc(uid).set({
-              uid, name, phone, profileId, profileLabel, emoji, color,
+              uid,
+              name: effectiveMemberName,
+              phone, profileId, profileLabel, emoji, color,
               customFaceDataUrl: customFaceDataUrl || "",
               lat: state.lastCenterLat,
               lng: state.lastCenterLng,
@@ -1729,7 +1734,8 @@
 
             await fbDb.collection("userGroups").doc(uid).collection("groups").doc(code).set({
               code,
-              name: groupAlias,
+              name: groupLabel,
+              displayNameInGroup: effectiveMemberName,
               joinedAt: now
             }, { merge: true });
           }
@@ -1784,12 +1790,22 @@
             state.batteryLevel = nextLevel;
             state.batteryCharging = nextCharging;
 
+            if (state.userProfile && state.members.length > 0) {
+              const myMember = state.members.find(m => m.uid === state.userProfile.uid);
+              if (myMember) {
+                myMember.batteryLevel = nextLevel;
+                myMember.batteryCharging = nextCharging;
+                updateGroupHeaderUI();
+                renderAllMapPinsAndBubbles();
+              }
+            }
+
             if (shouldBroadcast && changedEnough) {
               await broadcastMyProfileAndLocationToAllGroups(true);
             }
           };
 
-          await syncBattery(false);
+          await syncBattery(true);
           battery.addEventListener("levelchange", () => syncBattery(true));
           battery.addEventListener("chargingchange", () => syncBattery(true));
         } catch (err) {
@@ -1863,7 +1879,9 @@
         const { uid, name, phone, profileId, profileLabel, emoji, color, customFaceDataUrl } = state.userProfile;
         const updates = state.joinedGroups.map(g =>
           fbDb.collection("groups").doc(g.code).collection("members").doc(uid).set({
-            uid, name, phone, profileId, profileLabel, emoji, color,
+            uid,
+            name: g.displayNameInGroup || name,
+            phone, profileId, profileLabel, emoji, color,
             customFaceDataUrl: customFaceDataUrl || "",
             lat: state.lastCenterLat,
             lng: state.lastCenterLng,
@@ -1941,6 +1959,7 @@
         if (state.useFallbackMap && isSandboxedPreview) {
           const me = {
             ...state.userProfile,
+            name: groupMeta.displayNameInGroup || state.userProfile.name,
             lat: state.lastCenterLat,
             lng: state.lastCenterLng,
             batteryLevel: state.batteryLevel !== null ? state.batteryLevel : 86,
@@ -1965,6 +1984,7 @@
 
         await myMemberRef.set({
           ...state.userProfile,
+          name: groupMeta.displayNameInGroup || state.userProfile.name,
           lat: state.lastCenterLat,
           lng: state.lastCenterLng,
           accuracy: state.lastAccuracy,
@@ -2160,13 +2180,14 @@
         const accText = member.accuracy ? ` ±${member.accuracy}m` : "";
         const hasBattery = typeof member.batteryLevel === "number" && !Number.isNaN(member.batteryLevel);
         const isLowBattery = hasBattery && member.batteryLevel <= 20;
-        const batteryBadgeHtml = hasBattery
-          ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold shadow border ${
-              isLowBattery
-                ? "bg-rose-600 text-white border-rose-300 animate-pulse"
-                : "bg-white/95 text-slate-800 border-slate-200"
-            }">${member.batteryCharging ? "⚡" : "🔋"}${member.batteryLevel}%</span>`
-          : "";
+        const batteryText = hasBattery
+          ? `${member.batteryCharging ? "⚡" : "🔋"}${member.batteryLevel}%`
+          : "🔋--%";
+        const batteryBadgeHtml = `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold shadow border ${
+          isLowBattery
+            ? "bg-rose-600 text-white border-rose-300 animate-pulse"
+            : "bg-white/95 text-slate-800 border-slate-200"
+        }">${batteryText}</span>`;
 
         const moveStatusLabel = member.isMoving ? "🚶 이동 중" : "⏸️ 정지 중";
         const moveStatusClass = member.isMoving
@@ -2183,7 +2204,7 @@
                   ${buildMemberAvatarInnerHtml(member)}
                 </div>
                 <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white"></span>
-                ${batteryBadgeHtml ? `<div class="absolute -top-2.5 -right-4 whitespace-nowrap">${batteryBadgeHtml}</div>` : ""}
+                <div class="absolute -top-2.5 -right-4 whitespace-nowrap">${batteryBadgeHtml}</div>
               </div>
               <div class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/90 text-white text-[11px] font-bold shadow whitespace-nowrap">
                 ${escapeHtml(member.name)}<span class="text-[9px] text-slate-300 font-normal">${accText}</span>
@@ -2266,11 +2287,14 @@
         const trimmed = text.trim();
         if (!trimmed || !state.userProfile || !state.activeGroupCode) return;
 
+        const activeGroupMeta = state.joinedGroups.find(g => g.code === state.activeGroupCode);
+        const senderDisplayName = (activeGroupMeta && activeGroupMeta.displayNameInGroup) || state.userProfile.name;
+
         const now = Date.now();
         const expiresAt = now + 60000;
         const msgPayload = {
           senderId: state.userProfile.uid,
-          senderName: state.userProfile.name,
+          senderName: senderDisplayName,
           senderEmoji: state.userProfile.emoji,
           senderFaceUrl: state.userProfile.customFaceDataUrl || "",
           text: trimmed,
@@ -2431,11 +2455,20 @@
           const miniAvatar = m.customFaceDataUrl
             ? `<img src="${m.customFaceDataUrl}" class="w-4 h-4 rounded-full object-cover" />`
             : `<span class="text-sm">${m.emoji}</span>`;
+          const hasBattery = typeof m.batteryLevel === "number" && !Number.isNaN(m.batteryLevel);
+          const isLowBat = hasBattery && m.batteryLevel <= 20;
+          const batLabel = hasBattery
+            ? `${m.batteryCharging ? "⚡" : "🔋"}${m.batteryLevel}%`
+            : "🔋--%";
+          const batBadgeClass = isLowBat
+            ? "bg-rose-100 text-rose-700 border-rose-200"
+            : "bg-white text-slate-700 border-slate-200";
           return `
             <button type="button" onclick="focusOnMember('${m.uid}')"
               class="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200/80 transition">
               ${miniAvatar}
               <span class="text-xs font-semibold text-slate-700">${escapeHtml(m.name)}</span>
+              <span class="px-1.5 py-0.2 rounded-full border text-[10px] font-bold ${batBadgeClass}">${batLabel}</span>
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
             </button>
           `;
