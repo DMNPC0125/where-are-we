@@ -73,8 +73,32 @@
             favIcon.href = pngDataUrl;
           }
 
+          // 스플래시 전용 이미지 생성: 상단에 큰 '우리어디야' 글자 + 정중앙 파란 앱 아이콘 배치
+          const splashCanvas = document.createElement("canvas");
+          splashCanvas.width = 512;
+          splashCanvas.height = 512;
+          const sCtx = splashCanvas.getContext("2d");
+          let splashPngUrl = pngDataUrl;
+
+          if (sCtx) {
+            sCtx.clearRect(0, 0, 512, 512);
+            // 아이콘 바로 위에 굵고 큰 '우리어디야' 텍스트 그리기
+            sCtx.fillStyle = "#1E3A8A";
+            sCtx.font = "900 54px 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif";
+            sCtx.textAlign = "center";
+            sCtx.textBaseline = "middle";
+            sCtx.fillText("우리어디야", 256, 72);
+
+            // 정중앙에 앱 아이콘 축소 배치 (256, 286 중심)
+            const iconSize = 248;
+            const iconX = (512 - iconSize) / 2;
+            const iconY = 148;
+            sCtx.drawImage(canvas, iconX, iconY, iconSize, iconSize);
+            splashPngUrl = splashCanvas.toDataURL("image/png");
+          }
+
           const manifestObj = {
-            name: "우리어디야",
+            name: "",
             short_name: "우리어디야",
             start_url: window.location.origin + "/",
             display: "standalone",
@@ -82,10 +106,16 @@
             theme_color: "#EFF6FF",
             icons: [
               {
+                src: splashPngUrl,
+                sizes: "512x512",
+                type: "image/png",
+                purpose: "any"
+              },
+              {
                 src: pngDataUrl,
                 sizes: "512x512",
                 type: "image/png",
-                purpose: "any maskable"
+                purpose: "maskable"
               }
             ]
           };
@@ -204,9 +234,11 @@
       <div class="pt-9 px-5 relative z-10">
         <div class="flex items-center justify-between">
           <span class="w-16"></span>
-          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 shadow-sm border border-blue-100">
-            <span class="text-base">📍</span>
-            <span class="text-xs font-extrabold text-blue-600 tracking-tight">우리어디야</span>
+          <div class="inline-flex flex-col items-center">
+            <span class="text-2xl sm:text-[28px] font-black text-blue-900 tracking-tight leading-none mb-2">우리어디야</span>
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-700 shadow-md flex items-center justify-center text-2xl text-white">
+              📍
+            </div>
           </div>
           <button type="button" onclick="skipSplashOverlayNow()"
             class="w-16 py-1.5 rounded-full bg-white/80 hover:bg-white active:scale-95 text-slate-600 border border-slate-200/80 text-[11px] font-bold shadow-2xs transition">
@@ -214,10 +246,10 @@
           </button>
         </div>
         <div class="text-center">
-          <h2 class="mt-3 text-xl font-extrabold text-slate-900 tracking-tight">
+          <h2 class="mt-3 text-base font-extrabold text-slate-800 tracking-tight">
             가족이 함께 보는 실시간 지도톡
           </h2>
-          <p class="text-xs text-slate-500 mt-1">
+          <p class="text-xs text-slate-500 mt-0.5">
             지금 어디에 있는지 한눈에 보고 말풍선으로 안부를 나눠요
           </p>
         </div>
