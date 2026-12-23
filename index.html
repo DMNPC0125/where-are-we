@@ -553,15 +553,18 @@
           <!-- 중단: 현재 선택된 그룹 코드 & 참여 인원 & 초대/그룹 나가기 -->
           <div class="flex items-center justify-between gap-2 pt-2 pb-2">
             <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
                 <span id="activeGroupTitleLabel" class="font-extrabold text-slate-900 text-sm truncate">가족 그룹</span>
                 <span id="activeGroupCodeLabel" class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">FAM789</span>
                 <span id="memberCountBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
                   1명
                 </span>
+                <span id="dbSavedBadge" title="15m 미만 이동 시 불필요한 Firestore DB 쓰기를 생략해 절약한 횟수" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                  절약됨 0건
+                </span>
               </div>
               <p id="groupStatusSubtext" class="text-[11px] text-slate-500 truncate mt-0.5">
-                위치 공유 중 • 나가기 시에만 이 그룹에서 위치가 해제됩니다
+                15m 이상 이동 시 자동 갱신 • 나가기 시에만 위치 공유 중단
               </p>
             </div>
 
@@ -934,6 +937,12 @@
       };
       document.head.appendChild(script);
     }
+
+    // 페이지 로드 시 네이버 지도 API 스크립트 우선 로드 시작
+    loadNaverMapScript("ncpKeyId");
+
+    // 메인 애플리케이션 즉시 실행 함수
+    (function initWhereAreWeApp() {
       const projectId = "where-are-we-abc46";
       const firebaseConfig = {
         apiKey: "AIzaSyB3dg0IiLobkhqOTCSU_G6N7ADqhkbBy5E",
@@ -1031,6 +1040,15 @@
         lastCenterLat: 37.5665,
         lastCenterLng: 126.9780,
         lastAccuracy: null,
+        lastSavedLat: null,
+        lastSavedLng: null,
+        lastSavedAt: 0,
+        lastSavedBattery: null,
+        lastSavedMoving: null,
+        batteryLevel: null,
+        batteryCharging: false,
+        isMoving: false,
+        dbWritesSavedCount: 0,
         initialCentered: false,
         useFallbackMap: false,
         pendingInviteCode: ""
@@ -1702,6 +1720,9 @@
               lat: state.lastCenterLat,
               lng: state.lastCenterLng,
               accuracy: state.lastAccuracy,
+              batteryLevel: state.batteryLevel,
+              batteryCharging: state.batteryCharging,
+              isMoving: state.isMoving,
               joinedAt: now,
               updatedAt: firebase.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
@@ -1725,15 +1746,77 @@
       };
 
       // ---------------------------------------------------------------------
-      // 전 그룹 동시 실시간 위치 동기화 (그룹 탈퇴 전까지 위치 공유 OFF 불가)
+      // 전 그룹 동시 실시간 위치 동기화 (15m 이동 거리 기반 DB 쓰기 최적화 + 배터리/이동상태)
       // ---------------------------------------------------------------------
+      function calcDistanceMeters(lat1, lng1, lat2, lng2) {
+        if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return Infinity;
+        const R = 6371000;
+        const toRad = (deg) => (deg * Math.PI) / 180;
+        const dLat = toRad(lat2 - lat1);
+        const dLng = toRad(lng2 - lng1);
+        const a =
+          Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+          Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+      }
+
+      function updateDbSavedBadgeUI() {
+        const badge = document.getElementById("dbSavedBadge");
+        if (badge) {
+          badge.textContent = `절약됨 ${state.dbWritesSavedCount}건`;
+        }
+      }
+
+      async function initBatteryStatusMonitor() {
+        if (!("getBattery" in navigator)) return;
+        try {
+          const battery = await navigator.getBattery();
+          const syncBattery = async (shouldBroadcast = false) => {
+            const nextLevel = Math.round(battery.level * 100);
+            const nextCharging = Boolean(battery.charging);
+            const changedEnough =
+              state.batteryLevel === null ||
+              Math.abs(nextLevel - state.batteryLevel) >= 5 ||
+              nextCharging !== state.batteryCharging;
+
+            state.batteryLevel = nextLevel;
+            state.batteryCharging = nextCharging;
+
+            if (shouldBroadcast && changedEnough) {
+              await broadcastMyProfileAndLocationToAllGroups(true);
+            }
+          };
+
+          await syncBattery(false);
+          battery.addEventListener("levelchange", () => syncBattery(true));
+          battery.addEventListener("chargingchange", () => syncBattery(true));
+        } catch (err) {
+          console.warn("배터리 API 미지원 기기:", err);
+        }
+      }
+
       function startGlobalBackgroundLocationSync() {
         if (state.watchId !== null || !("geolocation" in navigator)) return;
+        initBatteryStatusMonitor();
 
         state.watchId = navigator.geolocation.watchPosition(
           async (pos) => {
-            const { latitude, longitude, accuracy } = pos.coords;
-            // 초기 좌표가 잡히지 않았거나 정밀도 150m 이내인 좌표 우선 반영
+            const { latitude, longitude, accuracy, speed } = pos.coords;
+
+            // 1) 이동 상태 판별: 속도(>= 0.8m/s) 또는 마지막 저장 위치 대비 15m 이상 이동
+            const movedFromSaved = calcDistanceMeters(
+              state.lastSavedLat,
+              state.lastSavedLng,
+              latitude,
+              longitude
+            );
+            const nextMoving = (typeof speed === "number" && speed >= 0.8) || (movedFromSaved >= 15 && movedFromSaved !== Infinity);
+            const movingStateChanged = state.lastSavedMoving !== null && nextMoving !== state.lastSavedMoving;
+            state.isMoving = nextMoving;
+
+            // 2) 오차 필터링: 초기 수신이거나 정밀도 150m 이내 좌표 반영
             if (!state.initialCentered || accuracy <= 150 || !state.lastAccuracy || accuracy <= state.lastAccuracy) {
               state.lastCenterLat = latitude;
               state.lastCenterLng = longitude;
@@ -1745,7 +1828,21 @@
               state.naverMap.panTo(new naver.maps.LatLng(latitude, longitude));
             }
 
-            await broadcastMyProfileAndLocationToAllGroups();
+            // 3) Firestore DB 쓰기 절약 조건 검사:
+            //    최초 저장, 15m 이상 이동, 이동/정지 상태 변경, 배터리 5% 이상 변동, 또는 3분(180초) 생존 신호 경과 시에만 DB 쓰기
+            const now = Date.now();
+            const isFirstSave = state.lastSavedLat === null || state.lastSavedLng === null;
+            const heartbeatDue = now - state.lastSavedAt >= 180000;
+            const batteryChanged =
+              state.batteryLevel !== null &&
+              (state.lastSavedBattery === null || Math.abs(state.batteryLevel - state.lastSavedBattery) >= 5);
+
+            if (isFirstSave || movedFromSaved >= 15 || movingStateChanged || batteryChanged || heartbeatDue) {
+              await broadcastMyProfileAndLocationToAllGroups(false);
+            } else {
+              state.dbWritesSavedCount += 1;
+              updateDbSavedBadgeUI();
+            }
           },
           (err) => {
             console.warn("GPS 위치 수신 대기:", err.message);
@@ -1754,8 +1851,14 @@
         );
       }
 
-      async function broadcastMyProfileAndLocationToAllGroups() {
+      async function broadcastMyProfileAndLocationToAllGroups(isForced = false) {
         if (state.useFallbackMap || !state.userProfile || state.joinedGroups.length === 0) return;
+
+        state.lastSavedLat = state.lastCenterLat;
+        state.lastSavedLng = state.lastCenterLng;
+        state.lastSavedAt = Date.now();
+        state.lastSavedBattery = state.batteryLevel;
+        state.lastSavedMoving = state.isMoving;
 
         const { uid, name, phone, profileId, profileLabel, emoji, color, customFaceDataUrl } = state.userProfile;
         const updates = state.joinedGroups.map(g =>
@@ -1765,6 +1868,9 @@
             lat: state.lastCenterLat,
             lng: state.lastCenterLng,
             accuracy: state.lastAccuracy,
+            batteryLevel: state.batteryLevel,
+            batteryCharging: state.batteryCharging,
+            isMoving: state.isMoving,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
           }, { merge: true }).catch(() => {})
         );
@@ -1773,13 +1879,16 @@
 
       window.refreshMyGpsPrecision = function() {
         if ("geolocation" in navigator) {
-          showToast("📡 현재 GPS 위치를 정밀 재측정합니다...");
+          showToast("🎯 현재 GPS 위치와 배터리 상태를 즉시 동기화합니다...");
           navigator.geolocation.getCurrentPosition(
             async (pos) => {
               state.lastCenterLat = pos.coords.latitude;
               state.lastCenterLng = pos.coords.longitude;
               state.lastAccuracy = Math.round(pos.coords.accuracy);
-              await broadcastMyProfileAndLocationToAllGroups();
+              if (typeof pos.coords.speed === "number") {
+                state.isMoving = pos.coords.speed >= 0.8;
+              }
+              await broadcastMyProfileAndLocationToAllGroups(true);
               focusOnMe();
             },
             () => focusOnMe(),
@@ -1834,6 +1943,9 @@
             ...state.userProfile,
             lat: state.lastCenterLat,
             lng: state.lastCenterLng,
+            batteryLevel: state.batteryLevel !== null ? state.batteryLevel : 86,
+            batteryCharging: state.batteryCharging,
+            isMoving: state.isMoving,
             fx: 50,
             fy: 52
           };
@@ -1856,6 +1968,9 @@
           lat: state.lastCenterLat,
           lng: state.lastCenterLng,
           accuracy: state.lastAccuracy,
+          batteryLevel: state.batteryLevel,
+          batteryCharging: state.batteryCharging,
+          isMoving: state.isMoving,
           joinedAt: groupMeta.joinedAt || Date.now(),
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
@@ -2022,17 +2137,19 @@
           const remainingSec = Math.ceil(remainingMs / 1000);
           const progressPct = Math.max(0, Math.min(100, (remainingMs / totalLife) * 100));
 
-          const bubbleBg = isMe ? "bg-blue-600 text-white speech-tail-me" : "bg-white text-slate-900 border border-slate-200";
+          const bubbleBg = isMe
+            ? "bg-blue-600 text-white speech-tail-me"
+            : "bg-white text-slate-900 border border-slate-200";
           const timerColor = isMe ? "text-blue-100" : "text-rose-500";
           const barBg = isMe ? "bg-blue-400" : "bg-slate-100";
           const barFill = isMe ? "bg-white" : "bg-blue-600";
 
           bubbleHtml = `
-            <div class="bubble-enter speech-tail ${bubbleBg} absolute bottom-[72px] left-1/2 -translate-x-1/2 w-max max-w-[210px] px-3.5 py-2.5 rounded-2xl shadow-xl pointer-events-auto">
+            <div class="bubble-enter speech-tail ${bubbleBg} absolute bottom-[72px] left-1/2 -translate-x-1/2 w-max max-w-[210px] px-3.5 py-2.5 rounded-2xl shadow-xl pointer-events-auto z-10">
               <p class="text-xs font-semibold leading-snug break-words">${escapeHtml(activeMsg.text)}</p>
               <div class="flex items-center justify-between gap-2 mt-1.5">
                 <div class="flex-1 h-1 ${barBg} rounded-full overflow-hidden">
-                  <div class="h-full ${barFill}" style="width: ${progressPct}%"></div>
+                  <div class="h-full ${barFill} transition-all duration-300" style="width: ${progressPct}%"></div>
                 </div>
                 <span class="text-[10px] font-bold ${timerColor} tabular-nums">${remainingSec}초</span>
               </div>
@@ -2040,7 +2157,21 @@
           `;
         }
 
-        const accText = member.accuracy ? ` (±${member.accuracy}m)` : "";
+        const accText = member.accuracy ? ` ±${member.accuracy}m` : "";
+        const hasBattery = typeof member.batteryLevel === "number" && !Number.isNaN(member.batteryLevel);
+        const isLowBattery = hasBattery && member.batteryLevel <= 20;
+        const batteryBadgeHtml = hasBattery
+          ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold shadow border ${
+              isLowBattery
+                ? "bg-rose-600 text-white border-rose-300 animate-pulse"
+                : "bg-white/95 text-slate-800 border-slate-200"
+            }">${member.batteryCharging ? "⚡" : "🔋"}${member.batteryLevel}%</span>`
+          : "";
+
+        const moveStatusLabel = member.isMoving ? "🚶 이동 중" : "⏸️ 정지 중";
+        const moveStatusClass = member.isMoving
+          ? "bg-blue-600 text-white"
+          : "bg-slate-700/90 text-slate-100";
 
         return `
           <div class="relative flex flex-col items-center">
@@ -2052,9 +2183,13 @@
                   ${buildMemberAvatarInnerHtml(member)}
                 </div>
                 <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white"></span>
+                ${batteryBadgeHtml ? `<div class="absolute -top-2.5 -right-4 whitespace-nowrap">${batteryBadgeHtml}</div>` : ""}
               </div>
-              <div class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/85 text-white text-[11px] font-bold shadow whitespace-nowrap">
+              <div class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/90 text-white text-[11px] font-bold shadow whitespace-nowrap">
                 ${escapeHtml(member.name)}<span class="text-[9px] text-slate-300 font-normal">${accText}</span>
+              </div>
+              <div class="mt-0.5 px-1.5 py-0.5 rounded-full ${moveStatusClass} text-[9px] font-bold shadow-2xs whitespace-nowrap">
+                ${moveStatusLabel}
               </div>
             </div>
           </div>
