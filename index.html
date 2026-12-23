@@ -3,7 +3,105 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>우리집 지도톡 - 가족 실시간 위치 & 말풍선 지도</title>
+  <title>우리어디야 - 가족과 함께 보는 실시간 위치 & 말풍선 지도</title>
+
+  <!-- 스마트폰 홈 화면 추가(PWA) 전용 앱 이름 & 아이콘 설정 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="우리어디야" />
+  <meta name="application-name" content="우리어디야" />
+  <meta name="theme-color" content="#2563EB" />
+  <link id="pwaFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%232563EB'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='260'%3E%F0%9F%93%8D%3C/text%3E%3C/svg%3E" />
+  <link id="pwaAppleTouchIcon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%232563EB'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='260'%3E%F0%9F%93%8D%3C/text%3E%3C/svg%3E" />
+  <link id="pwaManifestLink" rel="manifest" />
+
+  <script>
+    // iOS Safari & Android Chrome 모두에서 선명한 512x512 PNG 홈 화면 아이콘과 manifest.json을 동적 생성
+    (function setupDynamicPwaIconAndManifest() {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext("2d");
+
+        if (ctx) {
+          // 둥근 파란색 그라데이션 배경
+          const grad = ctx.createLinearGradient(0, 0, 512, 512);
+          grad.addColorStop(0, "#3b82f6");
+          grad.addColorStop(1, "#1d4ed8");
+          ctx.fillStyle = grad;
+
+          const r = 112;
+          ctx.beginPath();
+          ctx.moveTo(r, 0);
+          ctx.lineTo(512 - r, 0);
+          ctx.quadraticCurveTo(512, 0, 512, r);
+          ctx.lineTo(512, 512 - r);
+          ctx.quadraticCurveTo(512, 512, 512 - r, 512);
+          ctx.lineTo(r, 512);
+          ctx.quadraticCurveTo(0, 512, 0, 512 - r);
+          ctx.lineTo(0, r);
+          ctx.quadraticCurveTo(0, 0, r, 0);
+          ctx.closePath();
+          ctx.fill();
+
+          // 중앙 하단 그림자 원
+          ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
+          ctx.beginPath();
+          ctx.ellipse(256, 405, 86, 22, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 흰색 지도 핀 본체
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(256, 206, 108, Math.PI * 0.82, Math.PI * 0.18, false);
+          ctx.lineTo(256, 396);
+          ctx.closePath();
+          ctx.fill();
+
+          // 핀 내부 포인트 원 (로즈 레드)
+          ctx.fillStyle = "#f43f5e";
+          ctx.beginPath();
+          ctx.arc(256, 204, 44, 0, Math.PI * 2);
+          ctx.fill();
+
+          const pngDataUrl = canvas.toDataURL("image/png");
+          const appleIcon = document.getElementById("pwaAppleTouchIcon");
+          const favIcon = document.getElementById("pwaFavicon");
+          if (appleIcon) appleIcon.href = pngDataUrl;
+          if (favIcon) {
+            favIcon.type = "image/png";
+            favIcon.href = pngDataUrl;
+          }
+
+          // Android Chrome 홈 화면 설치용 동적 manifest.json 연결
+          const manifestObj = {
+            name: "우리어디야 - 가족 실시간 위치 & 말풍선 지도",
+            short_name: "우리어디야",
+            start_url: window.location.origin + "/",
+            display: "standalone",
+            background_color: "#ffffff",
+            theme_color: "#2563EB",
+            icons: [
+              {
+                src: pngDataUrl,
+                sizes: "512x512",
+                type: "image/png",
+                purpose: "any maskable"
+              }
+            ]
+          };
+          const blob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
+          const manifestUrl = URL.createObjectURL(blob);
+          const manifestLink = document.getElementById("pwaManifestLink");
+          if (manifestLink) manifestLink.href = manifestUrl;
+        }
+      } catch (e) {
+        console.warn("PWA 동적 아이콘 생성 스킵:", e);
+      }
+    })();
+  </script>
+
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -72,7 +170,7 @@
           <!-- 상단 배지 -->
           <div class="flex items-center justify-between gap-2 mb-4">
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-600 text-xs font-bold border border-blue-100">
-              <span>📍</span> 우리집 지도톡
+              <span>📍</span> 우리어디야
             </span>
             <span id="connectionModeBadge" class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
               실시간 라이브 연동됨
@@ -1398,7 +1496,7 @@
       const url = document.getElementById("modalInviteLinkInput").value;
       if (navigator.share) {
         navigator.share({
-          title: "우리집 지도톡 가족 초대",
+          title: "우리어디야 가족 초대",
           text: `우리 가족 실시간 위치 & 지도 말풍선 그룹(코드: ${code})에 참여하세요!`,
           url
         }).catch(() => {});
