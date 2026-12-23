@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="우리어디야" />
   <meta name="application-name" content="우리어디야" />
-  <meta name="theme-color" content="#2563EB" />
+  <meta name="theme-color" content="#EFF6FF" />
   <link id="pwaFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%232563EB'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='260'%3E%F0%9F%93%8D%3C/text%3E%3C/svg%3E" />
   <link id="pwaAppleTouchIcon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%232563EB'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='260'%3E%F0%9F%93%8D%3C/text%3E%3C/svg%3E" />
   <link id="pwaManifestLink" rel="manifest" />
@@ -74,12 +74,12 @@
           }
 
           const manifestObj = {
-            name: "우리어디야 - 가족 실시간 위치 & 말풍선 지도",
+            name: "우리어디야",
             short_name: "우리어디야",
             start_url: window.location.origin + "/",
             display: "standalone",
-            background_color: "#f0f7ff",
-            theme_color: "#2563EB",
+            background_color: "#EFF6FF",
+            theme_color: "#EFF6FF",
             icons: [
               {
                 src: pngDataUrl,
@@ -135,15 +135,15 @@
       0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
       40% { transform: scale(1.1); opacity: 1; }
     }
-    .splash-pin-1 { opacity: 0; animation: pinDropIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards; }
-    .splash-pin-2 { opacity: 0; animation: pinDropIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.28s forwards; }
-    .splash-pin-3 { opacity: 0; animation: pinDropIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.44s forwards; }
-    .splash-pin-4 { opacity: 0; animation: pinDropIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.60s forwards; }
+    .splash-pin-1 { opacity: 0; animation: pinDropIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.15s forwards; }
+    .splash-pin-2 { opacity: 0; animation: pinDropIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.35s forwards; }
+    .splash-pin-3 { opacity: 0; animation: pinDropIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.55s forwards; }
+    .splash-pin-4 { opacity: 0; animation: pinDropIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.75s forwards; }
 
-    .splash-msg-1 { opacity: 0; animation: splashBubblePop 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.55s forwards; }
-    .splash-msg-2 { opacity: 0; animation: splashBubblePop 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.90s forwards; }
-    .splash-msg-3 { opacity: 0; animation: splashBubblePop 0.38s cubic-bezier(0.22, 1, 0.36, 1) 1.25s forwards; }
-    .splash-msg-4 { opacity: 0; animation: splashBubblePop 0.38s cubic-bezier(0.22, 1, 0.36, 1) 1.60s forwards; }
+    .splash-msg-1 { opacity: 0; animation: splashBubblePop 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.70s forwards; }
+    .splash-msg-2 { opacity: 0; animation: splashBubblePop 0.42s cubic-bezier(0.22, 1, 0.36, 1) 1.25s forwards; }
+    .splash-msg-3 { opacity: 0; animation: splashBubblePop 0.42s cubic-bezier(0.22, 1, 0.36, 1) 1.80s forwards; }
+    .splash-msg-4 { opacity: 0; animation: splashBubblePop 0.42s cubic-bezier(0.22, 1, 0.36, 1) 2.35s forwards; }
 
     .splash-dot-1 { animation: splashDotBounce 1.2s infinite ease-in-out 0s; }
     .splash-dot-2 { animation: splashDotBounce 1.2s infinite ease-in-out 0.2s; }
@@ -197,21 +197,30 @@
 
     <!-- =====================================================================
          [0단계] 애니메이션 스플래시 인트로 화면 (#splashOverlay, z-index 99999)
-         초기 로딩 텍스트를 완전히 가리고 가족 지도 & 말풍선 대화를 영상처럼 재생
+         OS 시스템 스플래시(#EFF6FF)와 자연스럽게 이어지며 가족 지도 & 말풍선 대화를 재생
          ===================================================================== -->
-    <div id="splashOverlay" style="z-index: 99999;" class="absolute inset-0 bg-gradient-to-b from-[#eff6ff] via-[#f8fafc] to-[#e0f2fe] flex flex-col justify-between transition-opacity duration-500">
-      <!-- 상단 앱 타이틀 배지 -->
-      <div class="pt-10 px-6 text-center relative z-10">
-        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 shadow-sm border border-blue-100">
-          <span class="text-base">📍</span>
-          <span class="text-xs font-extrabold text-blue-600 tracking-tight">우리어디야</span>
+    <div id="splashOverlay" style="z-index: 99999;" class="absolute inset-0 bg-[#EFF6FF] flex flex-col justify-between transition-opacity duration-500">
+      <!-- 상단 앱 타이틀 배지 & 건너뛰기 버튼 -->
+      <div class="pt-9 px-5 relative z-10">
+        <div class="flex items-center justify-between">
+          <span class="w-16"></span>
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 shadow-sm border border-blue-100">
+            <span class="text-base">📍</span>
+            <span class="text-xs font-extrabold text-blue-600 tracking-tight">우리어디야</span>
+          </div>
+          <button type="button" onclick="skipSplashOverlayNow()"
+            class="w-16 py-1.5 rounded-full bg-white/80 hover:bg-white active:scale-95 text-slate-600 border border-slate-200/80 text-[11px] font-bold shadow-2xs transition">
+            건너뛰기 ›
+          </button>
         </div>
-        <h2 class="mt-3 text-xl font-extrabold text-slate-900 tracking-tight">
-          가족이 함께 보는 실시간 지도톡
-        </h2>
-        <p class="text-xs text-slate-500 mt-1">
-          지금 어디에 있는지 한눈에 보고 말풍선으로 안부를 나눠요
-        </p>
+        <div class="text-center">
+          <h2 class="mt-3 text-xl font-extrabold text-slate-900 tracking-tight">
+            가족이 함께 보는 실시간 지도톡
+          </h2>
+          <p class="text-xs text-slate-500 mt-1">
+            지금 어디에 있는지 한눈에 보고 말풍선으로 안부를 나눠요
+          </p>
+        </div>
       </div>
 
       <!-- 중앙: 심플 파스텔 동네 벡터 지도 + 아빠·엄마·아들·딸 프로필 & 연속 말풍선 애니메이션 -->
@@ -925,20 +934,12 @@
       };
       document.head.appendChild(script);
     }
-
-    loadNaverMapScript("ncpKeyId");
-  </script>
-
-  <!-- =====================================================================
-       메인 애플리케이션 로직 (Firebase Compat + 스플래시 타이머 + 멀티 그룹 + 원형 얼굴 크롭)
-       ===================================================================== -->
-  <script>
-    (function initWhereAreWeApp() {
+      const projectId = "where-are-we-abc46";
       const firebaseConfig = {
         apiKey: "AIzaSyB3dg0IiLobkhqOTCSU_G6N7ADqhkbBy5E",
-        authDomain: "where-are-we-abc46.firebaseapp.com",
-        projectId: "where-are-we-abc46",
-        storageBucket: "where-are-we-abc46.firebasestorage.app",
+        authDomain: projectId + ".firebaseapp.com",
+        projectId: projectId,
+        storageBucket: projectId + ".firebasestorage.app",
         messagingSenderId: "414505716593",
         appId: "1:414505716593:web:351184ffdfc1f4230b04d0",
         measurementId: "G-31QLBWVT75"
@@ -960,11 +961,28 @@
       let recaptchaVerifier = null;
       const isSandboxedPreview = window.self !== window.top;
 
-      // 스플래시 인트로 제어 (최소 2.3초 가족 지도 애니메이션 감상 + 인증 상태 확인 후 부드럽게 페이드아웃)
+      // 스플래시 인트로 제어 (최소 3.6초 가족 지도 애니메이션 감상 + 우측 상단 즉시 건너뛰기 지원)
       const splashStartedAt = Date.now();
-      const MIN_SPLASH_DURATION_MS = 2300;
+      const MIN_SPLASH_DURATION_MS = 3600;
       let authCheckCompleted = false;
       let splashDismissed = false;
+
+      function hideSplashElementSmoothly() {
+        if (splashDismissed) return;
+        splashDismissed = true;
+        const splashEl = document.getElementById("splashOverlay");
+        if (splashEl) {
+          splashEl.style.opacity = "0";
+          splashEl.style.pointerEvents = "none";
+          setTimeout(() => {
+            splashEl.style.display = "none";
+          }, 520);
+        }
+      }
+
+      window.skipSplashOverlayNow = function() {
+        hideSplashElementSmoothly();
+      };
 
       function tryDismissSplashOverlay() {
         if (splashDismissed || !authCheckCompleted) return;
@@ -972,16 +990,7 @@
         const remaining = Math.max(0, MIN_SPLASH_DURATION_MS - elapsed);
 
         setTimeout(() => {
-          if (splashDismissed) return;
-          splashDismissed = true;
-          const splashEl = document.getElementById("splashOverlay");
-          if (splashEl) {
-            splashEl.style.opacity = "0";
-            splashEl.style.pointerEvents = "none";
-            setTimeout(() => {
-              splashEl.style.display = "none";
-            }, 520);
-          }
+          hideSplashElementSmoothly();
         }, remaining);
       }
 
@@ -1281,11 +1290,11 @@
         }
       });
 
-      // 네트워크 지연 시에도 스플래시 화면이 무한 대기하지 않도록 최대 3.5초 안전 해제 타이머
+      // 네트워크 지연 시에도 스플래시 화면이 무한 대기하지 않도록 최대 4.8초 안전 해제 타이머
       setTimeout(() => {
         authCheckCompleted = true;
         tryDismissSplashOverlay();
-      }, 3500);
+      }, 4800);
 
       function updatePhoneAuthUI() {
         const verifiedBox = document.getElementById("verifiedSessionBox");
