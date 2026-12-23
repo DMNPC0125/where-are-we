@@ -16,7 +16,7 @@
   <link id="pwaManifestLink" rel="manifest" />
 
   <script>
-    // iOS Safari & Android Chrome 모두에서 선명한 512x512 PNG 홈 화면 아이콘과 manifest.json을 동적 생성
+    // iOS Safari & Android Chrome 모두에서 선명한 512x512 PNG 홈 화면 아이콘과 manifest.json 동적 생성
     (function setupDynamicPwaIconAndManifest() {
       try {
         const canvas = document.createElement("canvas");
@@ -44,11 +44,13 @@
           ctx.closePath();
           ctx.fill();
 
+          // 바닥 그림자
           ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
           ctx.beginPath();
           ctx.ellipse(256, 405, 86, 22, 0, 0, Math.PI * 2);
           ctx.fill();
 
+          // 흰색 위치 핀
           ctx.fillStyle = "#ffffff";
           ctx.beginPath();
           ctx.arc(256, 206, 108, Math.PI * 0.82, Math.PI * 0.18, false);
@@ -56,6 +58,7 @@
           ctx.closePath();
           ctx.fill();
 
+          // 핀 중앙 하트/포인트
           ctx.fillStyle = "#f43f5e";
           ctx.beginPath();
           ctx.arc(256, 204, 44, 0, Math.PI * 2);
@@ -75,7 +78,7 @@
             short_name: "우리어디야",
             start_url: window.location.origin + "/",
             display: "standalone",
-            background_color: "#ffffff",
+            background_color: "#f0f7ff",
             theme_color: "#2563EB",
             icons: [
               {
@@ -102,6 +105,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
+  <!-- Firebase Compat SDK v10.12.2 -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
   <style>
     * {
       font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -111,6 +119,37 @@
     input, textarea, select {
       user-select: text;
     }
+
+    /* 스플래시 인트로 애니메이션 시퀀스 */
+    @keyframes pinDropIn {
+      0% { opacity: 0; transform: translate(-50%, -40%) scale(0.4); }
+      70% { opacity: 1; transform: translate(-50%, -53%) scale(1.08); }
+      100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+    @keyframes splashBubblePop {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.8); }
+      75% { opacity: 1; transform: translate(-50%, -2px) scale(1.04); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+    @keyframes splashDotBounce {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+      40% { transform: scale(1.1); opacity: 1; }
+    }
+    .splash-pin-1 { opacity: 0; animation: pinDropIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards; }
+    .splash-pin-2 { opacity: 0; animation: pinDropIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.28s forwards; }
+    .splash-pin-3 { opacity: 0; animation: pinDropIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.44s forwards; }
+    .splash-pin-4 { opacity: 0; animation: pinDropIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.60s forwards; }
+
+    .splash-msg-1 { opacity: 0; animation: splashBubblePop 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.55s forwards; }
+    .splash-msg-2 { opacity: 0; animation: splashBubblePop 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.90s forwards; }
+    .splash-msg-3 { opacity: 0; animation: splashBubblePop 0.38s cubic-bezier(0.22, 1, 0.36, 1) 1.25s forwards; }
+    .splash-msg-4 { opacity: 0; animation: splashBubblePop 0.38s cubic-bezier(0.22, 1, 0.36, 1) 1.60s forwards; }
+
+    .splash-dot-1 { animation: splashDotBounce 1.2s infinite ease-in-out 0s; }
+    .splash-dot-2 { animation: splashDotBounce 1.2s infinite ease-in-out 0.2s; }
+    .splash-dot-3 { animation: splashDotBounce 1.2s infinite ease-in-out 0.4s; }
+
+    /* 지도 위 1분 말풍선 & GPS 펄스 애니메이션 */
     @keyframes bubblePop {
       0% { opacity: 0; transform: translate(-50%, 8px) scale(0.86); }
       70% { opacity: 1; transform: translate(-50%, -2px) scale(1.03); }
@@ -155,6 +194,117 @@
 
   <!-- 앱 전체 컨테이너 -->
   <div id="appShell" class="relative w-full max-w-[430px] h-[100dvh] sm:h-[860px] bg-slate-100 sm:rounded-[38px] sm:border-[8px] sm:border-slate-800 shadow-2xl overflow-hidden flex flex-col">
+
+    <!-- =====================================================================
+         [0단계] 애니메이션 스플래시 인트로 화면 (#splashOverlay, z-index 99999)
+         초기 로딩 텍스트를 완전히 가리고 가족 지도 & 말풍선 대화를 영상처럼 재생
+         ===================================================================== -->
+    <div id="splashOverlay" style="z-index: 99999;" class="absolute inset-0 bg-gradient-to-b from-[#eff6ff] via-[#f8fafc] to-[#e0f2fe] flex flex-col justify-between transition-opacity duration-500">
+      <!-- 상단 앱 타이틀 배지 -->
+      <div class="pt-10 px-6 text-center relative z-10">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 shadow-sm border border-blue-100">
+          <span class="text-base">📍</span>
+          <span class="text-xs font-extrabold text-blue-600 tracking-tight">우리어디야</span>
+        </div>
+        <h2 class="mt-3 text-xl font-extrabold text-slate-900 tracking-tight">
+          가족이 함께 보는 실시간 지도톡
+        </h2>
+        <p class="text-xs text-slate-500 mt-1">
+          지금 어디에 있는지 한눈에 보고 말풍선으로 안부를 나눠요
+        </p>
+      </div>
+
+      <!-- 중앙: 심플 파스텔 동네 벡터 지도 + 아빠·엄마·아들·딸 프로필 & 연속 말풍선 애니메이션 -->
+      <div class="relative flex-1 mx-4 my-4 rounded-3xl overflow-hidden bg-[#f1f5f9] border-2 border-white shadow-xl">
+        <!-- 벡터 동네 지도 배경 (공원, 강, 도로, 집 아이콘) -->
+        <svg class="w-full h-full" viewBox="0 0 400 480" preserveAspectRatio="xMidYMid slice">
+          <rect width="400" height="480" fill="#f1f5f9" />
+          <!-- 공원 녹지 -->
+          <path d="M 24 44 Q 115 24 162 82 T 148 168 Q 72 180 24 44 Z" fill="#dcfce7" stroke="#bbf7d0" stroke-width="2" />
+          <path d="M 260 295 Q 345 280 375 340 T 340 430 Q 270 420 260 295 Z" fill="#dcfce7" stroke="#bbf7d0" stroke-width="2" />
+          <!-- 하천 -->
+          <path d="M -10 355 Q 140 330 240 375 T 415 345" fill="none" stroke="#bae6fd" stroke-width="24" stroke-linecap="round" />
+          <!-- 동네 도로망 -->
+          <g stroke="#ffffff" stroke-width="14" stroke-linecap="round">
+            <line x1="200" y1="0" x2="200" y2="480" />
+            <line x1="0" y1="220" x2="400" y2="220" />
+            <line x1="88" y1="0" x2="88" y2="480" />
+            <line x1="312" y1="0" x2="312" y2="480" />
+            <line x1="0" y1="115" x2="400" y2="115" />
+          </g>
+          <!-- 도로 중앙 점선 -->
+          <g stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6 6">
+            <line x1="200" y1="0" x2="200" y2="480" />
+            <line x1="0" y1="220" x2="400" y2="220" />
+          </g>
+          <!-- 우리집 위치 표시 -->
+          <circle cx="305" cy="378" r="18" fill="#fef3c7" stroke="#f59e0b" stroke-width="2" />
+          <text x="305" y="384" font-size="16" text-anchor="middle">🏡</text>
+        </svg>
+
+        <!-- 1) 아빠 프로필 핀 + 말풍선 -->
+        <div class="splash-pin-1 absolute" style="left: 26%; top: 30%;">
+          <div class="relative flex flex-col items-center">
+            <div class="splash-msg-1 speech-tail speech-tail-me absolute bottom-[62px] left-1/2 -translate-x-1/2 w-max max-w-[175px] px-3 py-2 rounded-2xl bg-blue-600 text-white text-[11px] font-bold shadow-lg">
+              지금 퇴근 중! 다들 어디야?
+            </div>
+            <div class="w-12 h-12 rounded-full bg-white border-[3px] border-blue-600 shadow-lg flex items-center justify-center text-2xl">
+              👨
+            </div>
+            <span class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/85 text-white text-[10px] font-bold">아빠</span>
+          </div>
+        </div>
+
+        <!-- 2) 엄마 프로필 핀 + 말풍선 -->
+        <div class="splash-pin-2 absolute" style="left: 73%; top: 38%;">
+          <div class="relative flex flex-col items-center">
+            <div class="splash-msg-2 speech-tail absolute bottom-[62px] left-1/2 -translate-x-1/2 w-max max-w-[175px] px-3 py-2 rounded-2xl bg-white text-slate-900 border border-slate-200 text-[11px] font-bold shadow-lg">
+              마트 들렀다 집 가는 길~
+            </div>
+            <div class="w-12 h-12 rounded-full bg-white border-[3px] border-rose-500 shadow-lg flex items-center justify-center text-2xl">
+              👩
+            </div>
+            <span class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/85 text-white text-[10px] font-bold">엄마</span>
+          </div>
+        </div>
+
+        <!-- 3) 아들 프로필 핀 + 말풍선 -->
+        <div class="splash-pin-3 absolute" style="left: 27%; top: 68%;">
+          <div class="relative flex flex-col items-center">
+            <div class="splash-msg-3 speech-tail absolute bottom-[62px] left-1/2 -translate-x-1/2 w-max max-w-[175px] px-3 py-2 rounded-2xl bg-white text-slate-900 border border-slate-200 text-[11px] font-bold shadow-lg">
+              학원 끝나고 출발했어요!
+            </div>
+            <div class="w-12 h-12 rounded-full bg-white border-[3px] border-sky-500 shadow-lg flex items-center justify-center text-2xl">
+              👦
+            </div>
+            <span class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/85 text-white text-[10px] font-bold">아들</span>
+          </div>
+        </div>
+
+        <!-- 4) 딸 프로필 핀 + 말풍선 -->
+        <div class="splash-pin-4 absolute" style="left: 74%; top: 76%;">
+          <div class="relative flex flex-col items-center">
+            <div class="splash-msg-4 speech-tail absolute bottom-[62px] left-1/2 -translate-x-1/2 w-max max-w-[175px] px-3 py-2 rounded-2xl bg-white text-slate-900 border border-slate-200 text-[11px] font-bold shadow-lg">
+              집 도착! 얼른 오세요 ❤️
+            </div>
+            <div class="w-12 h-12 rounded-full bg-white border-[3px] border-pink-500 shadow-lg flex items-center justify-center text-2xl">
+              👧
+            </div>
+            <span class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/85 text-white text-[10px] font-bold">딸</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 하단 로딩 인디케이터 -->
+      <div class="pb-9 pt-2 flex flex-col items-center justify-center gap-2">
+        <div class="flex items-center gap-1.5">
+          <span class="splash-dot-1 w-2 h-2 rounded-full bg-blue-600"></span>
+          <span class="splash-dot-2 w-2 h-2 rounded-full bg-blue-600"></span>
+          <span class="splash-dot-3 w-2 h-2 rounded-full bg-blue-600"></span>
+        </div>
+        <span class="text-[11px] font-bold text-slate-500">가족 위치 & 그룹 연결 중...</span>
+      </div>
+    </div>
 
     <!-- 숨겨진 갤러리 이미지 파일 선택기 -->
     <input id="galleryPhotoInput" type="file" accept="image/*" class="hidden" onchange="handleGalleryFileSelected(event)" />
@@ -514,7 +664,6 @@
       <div class="flex-1 flex flex-col items-center justify-center my-4">
         <div class="relative w-[260px] h-[260px] rounded-3xl overflow-hidden bg-slate-900 border-2 border-white/20 shadow-2xl touch-none">
           <canvas id="faceCropCanvas" width="260" height="260" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
-          <!-- 원형 가이드 오버레이 (바깥쪽 어둡게 마스킹) -->
           <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
             <div class="w-[220px] h-[220px] rounded-full border-[3px] border-blue-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.65)]"></div>
           </div>
@@ -723,7 +872,8 @@
     window.__naverMapSdkState = {
       loaded: false,
       authFailed: false,
-      usedParam: ""
+      usedParam: "",
+      triedFallback: false
     };
 
     window.navermap_authFailure = function() {
@@ -756,7 +906,7 @@
       const script = document.createElement("script");
       script.id = "naver-map-sdk-script";
       script.type = "text/javascript";
-      script.src = `https://oapi.map.naver.com/openapi/v3/maps.js?${paramName}=q6n4jxsgmy`;
+      script.src = "https://oapi.map.naver.com/openapi/v3/maps.js?" + paramName + "=q6n4jxsgmy";
       script.onload = function() {
         if (window.naver && window.naver.maps && !window.__naverMapSdkState.authFailed) {
           window.__naverMapSdkState.loaded = true;
@@ -780,1500 +930,1516 @@
   </script>
 
   <!-- =====================================================================
-       Firebase SDK & 멀티 그룹 엔진 + 갤러리 원형 얼굴 크롭 스크립트
+       메인 애플리케이션 로직 (Firebase Compat + 스플래시 타이머 + 멀티 그룹 + 원형 얼굴 크롭)
        ===================================================================== -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import {
-      getAuth, RecaptchaVerifier, signInWithPhoneNumber,
-      setPersistence, browserLocalPersistence, onAuthStateChanged, signOut
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import {
-      getFirestore, collection, doc, setDoc, getDoc, deleteDoc, addDoc,
-      onSnapshot, query, orderBy, getDocs, writeBatch, serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  <script>
+    (function initWhereAreWeApp() {
+      const firebaseConfig = {
+        apiKey: "AIzaSyB3dg0IiLobkhqOTCSU_G6N7ADqhkbBy5E",
+        authDomain: "where-are-we-abc46.firebaseapp.com",
+        projectId: "where-are-we-abc46",
+        storageBucket: "where-are-we-abc46.firebasestorage.app",
+        messagingSenderId: "414505716593",
+        appId: "1:414505716593:web:351184ffdfc1f4230b04d0",
+        measurementId: "G-31QLBWVT75"
+      };
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyB3dg0IiLobkhqOTCSU_G6N7ADqhkbBy5E",
-      authDomain: "where-are-we-abc46.firebaseapp.com",
-      projectId: "where-are-we-abc46",
-      storageBucket: "where-are-we-abc46.firebasestorage.app",
-      messagingSenderId: "414505716593",
-      appId: "1:414505716593:web:351184ffdfc1f4230b04d0",
-      measurementId: "G-31QLBWVT75"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const fbAuth = getAuth(app);
-    fbAuth.languageCode = "ko";
-    const fbDb = getFirestore(app);
-
-    // 앱을 삭제하거나 쿠키/데이터를 초기화하지 않는 한 로그인 상태 영구 유지
-    setPersistence(fbAuth, browserLocalPersistence).catch((err) => {
-      console.warn("세션 영구 유지 안내:", err.message);
-    });
-
-    let confirmationResult = null;
-    let recaptchaVerifier = null;
-    const isSandboxedPreview = window.self !== window.top;
-
-    // 6가지 기본 프로필 아이콘
-    const PROFILE_TYPES = [
-      { id: "adult_male", label: "성인남성", emoji: "👨", color: "#2563eb" },
-      { id: "adult_female", label: "성인여성", emoji: "👩", color: "#e11d48" },
-      { id: "boy_student", label: "남학생", emoji: "👦", color: "#0284c7" },
-      { id: "girl_student", label: "여학생", emoji: "👧", color: "#db2777" },
-      { id: "baby", label: "아기", emoji: "👶", color: "#d97706" },
-      { id: "pet", label: "애완동물", emoji: "🐶", color: "#059669" }
-    ];
-
-    const STORAGE_KEY_PROFILE = "where_are_we_profile_v2";
-    const STORAGE_KEY_GROUPS = "where_are_we_joined_groups_v2";
-
-    // 앱 전역 상태 (멀티 그룹 배열 + 활성 그룹 코드 + 갤러리 원형 얼굴 이미지)
-    const state = {
-      selectedProfileId: "adult_male",
-      customFaceDataUrl: "", // 갤러리에서 크롭한 원형 얼굴 base64 이미지
-      isPhoneVerified: false,
-      firebaseUid: null,
-      verifiedPhoneFormatted: "",
-      userProfile: null,       // { uid, name, phone, profileId, profileLabel, emoji, color, customFaceDataUrl }
-      joinedGroups: [],        // [{ code, name, joinedAt, memberCount }]
-      activeGroupCode: null,   // 현재 지도에서 보고 있는 그룹 코드
-      members: [],
-      messages: [],
-      hadMultipleMembers: false,
-      isDissolving: false,
-      isChatOpen: false,
-      unreadCount: 0,
-      watchId: null,
-      unsubGroupMeta: null,
-      unsubMembers: null,
-      unsubMessages: null,
-      naverMap: null,
-      naverMarkers: {},
-      lastCenterLat: 37.5665,
-      lastCenterLng: 126.9780,
-      lastAccuracy: null,
-      initialCentered: false,
-      useFallbackMap: false,
-      pendingInviteCode: ""
-    };
-
-    // SDK 뒤늦은 로드 또는 폴백 전환 연결
-    window.__onNaverMapSdkReady = function() {
-      if (state.activeGroupCode && !state.naverMap && !window.__naverMapSdkState.authFailed) {
-        state.useFallbackMap = false;
-        initNaverMap(state.lastCenterLat, state.lastCenterLng);
+      if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
       }
-    };
+      const fbAuth = firebase.auth();
+      fbAuth.languageCode = "ko";
+      const fbDb = firebase.firestore();
 
-    window.__enableFallbackMapMode = function(reasonText) {
-      state.useFallbackMap = true;
-      const fbContainer = document.getElementById("fallbackMapContainer");
-      const notice = document.getElementById("fallbackMapNotice");
-      if (fbContainer) fbContainer.classList.remove("hidden");
-      if (notice && reasonText) notice.textContent = reasonText;
-      renderAllMapPinsAndBubbles();
-    };
+      // 앱 삭제나 브라우저 쿠키 초기화 전까지 영구 로그인 세션 유지
+      fbAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch((err) => {
+        console.warn("세션 영구 유지 안내:", err.message);
+      });
 
-    // ---------------------------------------------------------------------
-    // 갤러리 사진 불러오기 & 원형 얼굴 크롭(드래그 + 줌) 로직
-    // ---------------------------------------------------------------------
-    const cropState = {
-      img: null,
-      scale: 1,
-      minScale: 0.5,
-      offsetX: 0,
-      offsetY: 0,
-      isDragging: false,
-      startX: 0,
-      startY: 0
-    };
+      let confirmationResult = null;
+      let recaptchaVerifier = null;
+      const isSandboxedPreview = window.self !== window.top;
 
-    window.triggerGalleryPicker = function() {
-      const input = document.getElementById("galleryPhotoInput");
-      input.value = "";
-      input.click();
-    };
+      // 스플래시 인트로 제어 (최소 2.3초 가족 지도 애니메이션 감상 + 인증 상태 확인 후 부드럽게 페이드아웃)
+      const splashStartedAt = Date.now();
+      const MIN_SPLASH_DURATION_MS = 2300;
+      let authCheckCompleted = false;
+      let splashDismissed = false;
 
-    window.handleGalleryFileSelected = function(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
+      function tryDismissSplashOverlay() {
+        if (splashDismissed || !authCheckCompleted) return;
+        const elapsed = Date.now() - splashStartedAt;
+        const remaining = Math.max(0, MIN_SPLASH_DURATION_MS - elapsed);
 
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const img = new Image();
-        img.onload = function() {
-          cropState.img = img;
-          const canvasSize = 260;
-          const cropDiameter = 220;
-          const fitScale = Math.max(cropDiameter / img.width, cropDiameter / img.height);
-          cropState.minScale = fitScale * 0.7;
-          cropState.scale = fitScale * 1.15;
-          cropState.offsetX = canvasSize / 2;
-          cropState.offsetY = canvasSize / 2;
+        setTimeout(() => {
+          if (splashDismissed) return;
+          splashDismissed = true;
+          const splashEl = document.getElementById("splashOverlay");
+          if (splashEl) {
+            splashEl.style.opacity = "0";
+            splashEl.style.pointerEvents = "none";
+            setTimeout(() => {
+              splashEl.style.display = "none";
+            }, 520);
+          }
+        }, remaining);
+      }
 
-          const slider = document.getElementById("faceZoomSlider");
-          slider.min = cropState.minScale.toFixed(2);
-          slider.max = (fitScale * 3.5).toFixed(2);
-          slider.value = cropState.scale.toFixed(2);
+      // 6가지 기본 프로필 아이콘
+      const PROFILE_TYPES = [
+        { id: "adult_male", label: "성인남성", emoji: "👨", color: "#2563eb" },
+        { id: "adult_female", label: "성인여성", emoji: "👩", color: "#e11d48" },
+        { id: "boy_student", label: "남학생", emoji: "👦", color: "#0284c7" },
+        { id: "girl_student", label: "여학생", emoji: "👧", color: "#db2777" },
+        { id: "baby", label: "아기", emoji: "👶", color: "#d97706" },
+        { id: "pet", label: "애완동물", emoji: "🐶", color: "#059669" }
+      ];
 
-          document.getElementById("faceCropModal").classList.remove("hidden");
-          drawFaceCropCanvas();
-        };
-        img.src = e.target.result;
+      const STORAGE_KEY_PROFILE = "where_are_we_profile_v2";
+      const STORAGE_KEY_GROUPS = "where_are_we_joined_groups_v2";
+
+      const state = {
+        selectedProfileId: "adult_male",
+        customFaceDataUrl: "",
+        isPhoneVerified: false,
+        firebaseUid: null,
+        verifiedPhoneFormatted: "",
+        userProfile: null,
+        joinedGroups: [],
+        activeGroupCode: null,
+        members: [],
+        messages: [],
+        hadMultipleMembers: false,
+        isDissolving: false,
+        isChatOpen: false,
+        unreadCount: 0,
+        watchId: null,
+        unsubGroupMeta: null,
+        unsubMembers: null,
+        unsubMessages: null,
+        naverMap: null,
+        naverMarkers: {},
+        lastCenterLat: 37.5665,
+        lastCenterLng: 126.9780,
+        lastAccuracy: null,
+        initialCentered: false,
+        useFallbackMap: false,
+        pendingInviteCode: ""
       };
-      reader.readAsDataURL(file);
-    };
 
-    function drawFaceCropCanvas() {
-      const canvas = document.getElementById("faceCropCanvas");
-      if (!canvas || !cropState.img) return;
-      const ctx = canvas.getContext("2d");
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      const drawW = cropState.img.width * cropState.scale;
-      const drawH = cropState.img.height * cropState.scale;
-      ctx.drawImage(
-        cropState.img,
-        cropState.offsetX - drawW / 2,
-        cropState.offsetY - drawH / 2,
-        drawW,
-        drawH
-      );
-    }
-
-    window.updateFaceCropZoom = function(val) {
-      cropState.scale = parseFloat(val);
-      drawFaceCropCanvas();
-    };
-
-    (function bindFaceCropCanvasEvents() {
-      const canvas = document.getElementById("faceCropCanvas");
-      if (!canvas) return;
-
-      const getPointerPos = (e) => {
-        if (e.touches && e.touches.length > 0) {
-          return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      window.__onNaverMapSdkReady = function() {
+        if (state.activeGroupCode && !state.naverMap && !window.__naverMapSdkState.authFailed) {
+          state.useFallbackMap = false;
+          initNaverMap(state.lastCenterLat, state.lastCenterLng);
         }
-        return { x: e.clientX, y: e.clientY };
       };
 
-      const onStart = (e) => {
-        e.preventDefault();
-        const pos = getPointerPos(e);
-        cropState.isDragging = true;
-        cropState.startX = pos.x - cropState.offsetX;
-        cropState.startY = pos.y - cropState.offsetY;
+      window.__enableFallbackMapMode = function(reasonText) {
+        state.useFallbackMap = true;
+        const fbContainer = document.getElementById("fallbackMapContainer");
+        const notice = document.getElementById("fallbackMapNotice");
+        if (fbContainer) fbContainer.classList.remove("hidden");
+        if (notice && reasonText) notice.textContent = reasonText;
+        renderAllMapPinsAndBubbles();
       };
 
-      const onMove = (e) => {
-        if (!cropState.isDragging) return;
-        e.preventDefault();
-        const pos = getPointerPos(e);
-        cropState.offsetX = pos.x - cropState.startX;
-        cropState.offsetY = pos.y - cropState.startY;
+      // ---------------------------------------------------------------------
+      // 갤러리 사진 불러오기 & 원형 얼굴 크롭(드래그 + 확대/축소) 로직
+      // ---------------------------------------------------------------------
+      const cropState = {
+        img: null,
+        scale: 1,
+        minScale: 0.5,
+        offsetX: 0,
+        offsetY: 0,
+        isDragging: false,
+        startX: 0,
+        startY: 0
+      };
+
+      window.triggerGalleryPicker = function() {
+        const input = document.getElementById("galleryPhotoInput");
+        input.value = "";
+        input.click();
+      };
+
+      window.handleGalleryFileSelected = function(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const img = new Image();
+          img.onload = function() {
+            cropState.img = img;
+            const canvasSize = 260;
+            const cropDiameter = 220;
+            const fitScale = Math.max(cropDiameter / img.width, cropDiameter / img.height);
+            cropState.minScale = fitScale * 0.7;
+            cropState.scale = fitScale * 1.15;
+            cropState.offsetX = canvasSize / 2;
+            cropState.offsetY = canvasSize / 2;
+
+            const slider = document.getElementById("faceZoomSlider");
+            slider.min = cropState.minScale.toFixed(2);
+            slider.max = (fitScale * 3.5).toFixed(2);
+            slider.value = cropState.scale.toFixed(2);
+
+            document.getElementById("faceCropModal").classList.remove("hidden");
+            drawFaceCropCanvas();
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      };
+
+      function drawFaceCropCanvas() {
+        const canvas = document.getElementById("faceCropCanvas");
+        if (!canvas || !cropState.img) return;
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const drawW = cropState.img.width * cropState.scale;
+        const drawH = cropState.img.height * cropState.scale;
+        ctx.drawImage(
+          cropState.img,
+          cropState.offsetX - drawW / 2,
+          cropState.offsetY - drawH / 2,
+          drawW,
+          drawH
+        );
+      }
+
+      window.updateFaceCropZoom = function(val) {
+        cropState.scale = parseFloat(val);
         drawFaceCropCanvas();
       };
 
-      const onEnd = () => {
-        cropState.isDragging = false;
+      (function bindFaceCropCanvasEvents() {
+        const canvas = document.getElementById("faceCropCanvas");
+        if (!canvas) return;
+
+        const getPointerPos = (e) => {
+          if (e.touches && e.touches.length > 0) {
+            return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+          }
+          return { x: e.clientX, y: e.clientY };
+        };
+
+        const onStart = (e) => {
+          e.preventDefault();
+          const pos = getPointerPos(e);
+          cropState.isDragging = true;
+          cropState.startX = pos.x - cropState.offsetX;
+          cropState.startY = pos.y - cropState.offsetY;
+        };
+
+        const onMove = (e) => {
+          if (!cropState.isDragging) return;
+          e.preventDefault();
+          const pos = getPointerPos(e);
+          cropState.offsetX = pos.x - cropState.startX;
+          cropState.offsetY = pos.y - cropState.startY;
+          drawFaceCropCanvas();
+        };
+
+        const onEnd = () => {
+          cropState.isDragging = false;
+        };
+
+        canvas.addEventListener("mousedown", onStart);
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onEnd);
+
+        canvas.addEventListener("touchstart", onStart, { passive: false });
+        canvas.addEventListener("touchmove", onMove, { passive: false });
+        canvas.addEventListener("touchend", onEnd);
+      })();
+
+      window.closeFaceCropModal = function() {
+        document.getElementById("faceCropModal").classList.add("hidden");
       };
 
-      canvas.addEventListener("mousedown", onStart);
-      window.addEventListener("mousemove", onMove);
-      window.addEventListener("mouseup", onEnd);
+      window.confirmFaceCrop = function() {
+        if (!cropState.img) return;
+        const outSize = 160;
+        const previewCanvasSize = 260;
+        const cropDiameter = 220;
+        const ratio = outSize / cropDiameter;
 
-      canvas.addEventListener("touchstart", onStart, { passive: false });
-      canvas.addEventListener("touchmove", onMove, { passive: false });
-      canvas.addEventListener("touchend", onEnd);
-    })();
+        const outCanvas = document.createElement("canvas");
+        outCanvas.width = outSize;
+        outCanvas.height = outSize;
+        const outCtx = outCanvas.getContext("2d");
 
-    window.closeFaceCropModal = function() {
-      document.getElementById("faceCropModal").classList.add("hidden");
-    };
+        outCtx.beginPath();
+        outCtx.arc(outSize / 2, outSize / 2, outSize / 2, 0, Math.PI * 2);
+        outCtx.closePath();
+        outCtx.clip();
 
-    window.confirmFaceCrop = function() {
-      if (!cropState.img) return;
-      // 160x160 해상도 원형 마스크 캔버스로 추출 (Firestore 문서 크기 최적화)
-      const outSize = 160;
-      const previewCanvasSize = 260;
-      const cropDiameter = 220;
-      const ratio = outSize / cropDiameter;
+        const cropLeft = (previewCanvasSize - cropDiameter) / 2;
+        const cropTop = (previewCanvasSize - cropDiameter) / 2;
 
-      const outCanvas = document.createElement("canvas");
-      outCanvas.width = outSize;
-      outCanvas.height = outSize;
-      const outCtx = outCanvas.getContext("2d");
+        const drawW = cropState.img.width * cropState.scale * ratio;
+        const drawH = cropState.img.height * cropState.scale * ratio;
+        const drawX = (cropState.offsetX - cropLeft) * ratio - drawW / 2;
+        const drawY = (cropState.offsetY - cropTop) * ratio - drawH / 2;
 
-      outCtx.beginPath();
-      outCtx.arc(outSize / 2, outSize / 2, outSize / 2, 0, Math.PI * 2);
-      outCtx.closePath();
-      outCtx.clip();
+        outCtx.drawImage(cropState.img, drawX, drawY, drawW, drawH);
 
-      const cropLeft = (previewCanvasSize - cropDiameter) / 2;
-      const cropTop = (previewCanvasSize - cropDiameter) / 2;
-
-      const drawW = cropState.img.width * cropState.scale * ratio;
-      const drawH = cropState.img.height * cropState.scale * ratio;
-      const drawX = (cropState.offsetX - cropLeft) * ratio - drawW / 2;
-      const drawY = (cropState.offsetY - cropTop) * ratio - drawH / 2;
-
-      outCtx.drawImage(cropState.img, drawX, drawY, drawW, drawH);
-
-      state.customFaceDataUrl = outCanvas.toDataURL("image/jpeg", 0.84);
-      closeFaceCropModal();
-      renderProfileSetupAvatarUI();
-      showToast("✨ 원형 얼굴 사진이 프로필에 적용되었습니다!");
-    };
-
-    window.removeCustomFacePhoto = function() {
-      state.customFaceDataUrl = "";
-      renderProfileSetupAvatarUI();
-      showToast("갤러리 얼굴 사진을 해제하고 기본 아이콘을 사용합니다.");
-    };
-
-    function renderProfileSetupAvatarUI() {
-      const previewCard = document.getElementById("customFacePreviewCard");
-      const previewImg = document.getElementById("customFacePreviewImg");
-
-      if (state.customFaceDataUrl) {
-        previewCard.classList.remove("hidden");
-        previewImg.src = state.customFaceDataUrl;
-      } else {
-        previewCard.classList.add("hidden");
-      }
-
-      const grid = document.getElementById("avatarSelectorGrid");
-      grid.innerHTML = PROFILE_TYPES.map(p => {
-        const isSelected = !state.customFaceDataUrl && p.id === state.selectedProfileId;
-        return `
-          <button type="button" onclick="selectProfileType('${p.id}')"
-            class="flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition ${
-              isSelected
-                ? "border-blue-600 bg-blue-50/70 shadow-2xs"
-                : "border-slate-200 bg-slate-50 hover:bg-slate-100"
-            }">
-            <span class="text-2xl mb-1">${p.emoji}</span>
-            <span class="text-xs font-bold ${isSelected ? "text-blue-700" : "text-slate-700"}">${p.label}</span>
-          </button>
-        `;
-      }).join("");
-    }
-
-    window.selectProfileType = function(profileId) {
-      state.selectedProfileId = profileId;
-      state.customFaceDataUrl = "";
-      renderProfileSetupAvatarUI();
-    };
-
-    // ---------------------------------------------------------------------
-    // 영구 SMS 인증 세션 감지 & 기존 가입 그룹 복원
-    // ---------------------------------------------------------------------
-    onAuthStateChanged(fbAuth, async (user) => {
-      const savedProfile = loadSavedProfileMeta();
-      const savedGroups = loadSavedGroups();
-      if (savedGroups.length > 0) {
-        state.joinedGroups = savedGroups;
-      }
-
-      if (user && user.phoneNumber) {
-        state.isPhoneVerified = true;
-        state.firebaseUid = user.uid;
-        state.verifiedPhoneFormatted = formatDisplayPhone(user.phoneNumber);
-        updatePhoneAuthUI();
-
-        // 이미 프로필까지 설정되어 있는 사용자라면 바로 2단계 메인 그룹 허브로 이동!
-        if (savedProfile && savedProfile.name) {
-          state.selectedProfileId = savedProfile.profileId || "adult_male";
-          state.customFaceDataUrl = savedProfile.customFaceDataUrl || "";
-          document.getElementById("regName").value = savedProfile.name;
-          renderProfileSetupAvatarUI();
-
-          buildUserProfileObject(savedProfile.name);
-          await syncJoinedGroupsFromFirestore();
-          startGlobalBackgroundLocationSync();
-          showMainGroupHubScreen();
-
-          // URL ?invite=코드 파라미터로 들어온 경우 가입 모달 자동 오픈
-          if (state.pendingInviteCode) {
-            openJoinOrCreateModal("join", state.pendingInviteCode);
-            state.pendingInviteCode = "";
-          }
-        }
-      } else {
-        if (savedProfile && savedProfile.name) {
-          document.getElementById("regName").value = savedProfile.name;
-          state.selectedProfileId = savedProfile.profileId || "adult_male";
-          state.customFaceDataUrl = savedProfile.customFaceDataUrl || "";
-          renderProfileSetupAvatarUI();
-        }
-        updatePhoneAuthUI();
-      }
-    });
-
-    function updatePhoneAuthUI() {
-      const verifiedBox = document.getElementById("verifiedSessionBox");
-      const unverifiedBox = document.getElementById("unverifiedSmsBox");
-      const phoneDisplay = document.getElementById("verifiedPhoneDisplay");
-
-      if (state.isPhoneVerified && state.firebaseUid) {
-        verifiedBox.classList.remove("hidden");
-        unverifiedBox.classList.add("hidden");
-        phoneDisplay.textContent = `${state.verifiedPhoneFormatted || "휴대폰"} 인증 완료됨`;
-      } else {
-        verifiedBox.classList.add("hidden");
-        unverifiedBox.classList.remove("hidden");
-      }
-    }
-
-    window.resetPhoneSessionForChange = async function() {
-      try {
-        await signOut(fbAuth);
-      } catch (e) {}
-      state.isPhoneVerified = false;
-      state.firebaseUid = null;
-      state.verifiedPhoneFormatted = "";
-      confirmationResult = null;
-      document.getElementById("smsCodeBox").classList.add("hidden");
-      document.getElementById("regSmsCode").value = "";
-      document.getElementById("phoneAuthStatus").innerHTML = `ℹ️ 새 휴대폰 번호를 입력하고 인증번호 발송을 눌러주세요.`;
-      updatePhoneAuthUI();
-    };
-
-    function formatDisplayPhone(e164) {
-      const digits = String(e164).replace(/\D/g, "");
-      let local = digits.startsWith("82") ? "0" + digits.slice(2) : digits;
-      if (local.length === 11) return `${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
-      if (local.length === 10) return `${local.slice(0, 3)}-${local.slice(3, 6)}-${local.slice(6)}`;
-      return local;
-    }
-
-    function saveProfileMeta(profileObj) {
-      try {
-        localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(profileObj));
-      } catch (e) {}
-    }
-
-    function loadSavedProfileMeta() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY_PROFILE);
-        return raw ? JSON.parse(raw) : null;
-      } catch (e) {
-        return null;
-      }
-    }
-
-    function saveJoinedGroups() {
-      try {
-        localStorage.setItem(STORAGE_KEY_GROUPS, JSON.stringify(state.joinedGroups));
-      } catch (e) {}
-    }
-
-    function loadSavedGroups() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY_GROUPS);
-        return raw ? JSON.parse(raw) : [];
-      } catch (e) {
-        return [];
-      }
-    }
-
-    // ---------------------------------------------------------------------
-    // 휴대폰 SMS 인증번호 발송 및 확인
-    // ---------------------------------------------------------------------
-    function formatKoreanE164(rawPhone) {
-      const digits = rawPhone.replace(/\D/g, "");
-      if (digits.startsWith("82")) return "+" + digits;
-      if (digits.startsWith("0")) return "+82" + digits.slice(1);
-      return "+82" + digits;
-    }
-
-    window.sendSmsVerification = async function() {
-      const rawPhone = document.getElementById("regPhone").value.trim();
-      if (rawPhone.replace(/\D/g, "").length < 10) {
-        showToast("올바른 휴대폰 번호(10~11자리)를 입력해 주세요.");
-        return;
-      }
-
-      const statusEl = document.getElementById("phoneAuthStatus");
-      const sendBtn = document.getElementById("sendSmsBtn");
-
-      try {
-        sendBtn.disabled = true;
-        statusEl.innerHTML = `<span class="text-slate-600">인증번호를 발송하는 중입니다...</span>`;
-
-        if (!recaptchaVerifier) {
-          recaptchaVerifier = new RecaptchaVerifier(fbAuth, "recaptcha-container", { size: "invisible" });
-        }
-
-        const e164Phone = formatKoreanE164(rawPhone);
-        confirmationResult = await signInWithPhoneNumber(fbAuth, e164Phone, recaptchaVerifier);
-
-        document.getElementById("smsCodeBox").classList.remove("hidden");
-        statusEl.innerHTML = `<span class="text-blue-600 font-bold">📩 문자로 발송된 6자리 인증번호를 입력해 주세요.</span>`;
-        sendBtn.textContent = "재발송";
-      } catch (err) {
-        console.error("SMS 발송 오류:", err);
-        let guideMsg = err.message;
-        if (err.code === "auth/unauthorized-domain") {
-          guideMsg = "현재 도메인이 Firebase '승인된 도메인'에 등록되지 않았습니다.";
-        } else if (err.code === "auth/operation-not-allowed") {
-          guideMsg = "Firebase Authentication > Settings > SMS 지역 정책에서 대한민국(+82)을 허용해 주세요.";
-        }
-        statusEl.innerHTML = `<span class="text-rose-600 font-bold">발송 실패: ${guideMsg}</span>`;
-      } finally {
-        sendBtn.disabled = false;
-      }
-    };
-
-    window.verifySmsCode = async function() {
-      const code = document.getElementById("regSmsCode").value.trim();
-      const statusEl = document.getElementById("phoneAuthStatus");
-      const verifyBtn = document.getElementById("verifySmsBtn");
-
-      if (code.length !== 6) {
-        showToast("6자리 인증번호를 입력해 주세요.");
-        return;
-      }
-      if (!confirmationResult) {
-        showToast("먼저 인증번호 발송 버튼을 눌러주세요.");
-        return;
-      }
-
-      try {
-        verifyBtn.disabled = true;
-        const result = await confirmationResult.confirm(code);
-        state.isPhoneVerified = true;
-        state.firebaseUid = result.user.uid;
-        state.verifiedPhoneFormatted = formatDisplayPhone(result.user.phoneNumber || document.getElementById("regPhone").value);
-        updatePhoneAuthUI();
-        showToast("✅ 휴대폰 인증 완료! 앞으로 재인증 없이 유지됩니다.");
-      } catch (err) {
-        verifyBtn.disabled = false;
-        statusEl.innerHTML = `<span class="text-rose-600 font-bold">인증번호가 일치하지 않습니다.</span>`;
-      }
-    };
-
-    // ---------------------------------------------------------------------
-    // [1단계 -> 2단계] 프로필 저장 및 메인 그룹 허브 이동
-    // ---------------------------------------------------------------------
-    function buildUserProfileObject(name) {
-      const profileMeta = PROFILE_TYPES.find(p => p.id === state.selectedProfileId) || PROFILE_TYPES[0];
-      state.userProfile = {
-        uid: state.firebaseUid,
-        name,
-        phone: state.verifiedPhoneFormatted,
-        profileId: profileMeta.id,
-        profileLabel: profileMeta.label,
-        emoji: profileMeta.emoji,
-        color: profileMeta.color,
-        customFaceDataUrl: state.customFaceDataUrl || ""
+        state.customFaceDataUrl = outCanvas.toDataURL("image/jpeg", 0.84);
+        closeFaceCropModal();
+        renderProfileSetupAvatarUI();
+        showToast("✨ 원형 얼굴 사진이 프로필에 적용되었습니다!");
       };
-      saveProfileMeta(state.userProfile);
-      return state.userProfile;
-    }
 
-    window.completeProfileAndGoHub = async function() {
-      const name = document.getElementById("regName").value.trim();
-      if (!name) {
-        showToast("내 이름을 입력해 주세요.");
-        return;
-      }
+      window.removeCustomFacePhoto = function() {
+        state.customFaceDataUrl = "";
+        renderProfileSetupAvatarUI();
+        showToast("갤러리 얼굴 사진을 해제하고 기본 아이콘을 사용합니다.");
+      };
 
-      if (!state.isPhoneVerified && isSandboxedPreview) {
-        state.isPhoneVerified = true;
-        state.firebaseUid = "preview_user_" + Math.floor(Math.random() * 10000);
-        state.verifiedPhoneFormatted = "010-0000-0000 (미리보기)";
-        state.useFallbackMap = true;
-      }
+      function renderProfileSetupAvatarUI() {
+        const previewCard = document.getElementById("customFacePreviewCard");
+        const previewImg = document.getElementById("customFacePreviewImg");
 
-      if (!state.isPhoneVerified || !state.firebaseUid) {
-        showToast("먼저 휴대폰 번호 SMS 인증을 완료해 주세요.");
-        return;
-      }
-
-      buildUserProfileObject(name);
-
-      // 이미 가입된 모든 그룹에 변경된 내 프로필(얼굴 사진/이름/아이콘) 즉시 동기화
-      await broadcastMyProfileAndLocationToAllGroups();
-      await syncJoinedGroupsFromFirestore();
-      startGlobalBackgroundLocationSync();
-      showMainGroupHubScreen();
-
-      if (state.pendingInviteCode) {
-        openJoinOrCreateModal("join", state.pendingInviteCode);
-        state.pendingInviteCode = "";
-      }
-    };
-
-    window.openProfileEditScreen = function() {
-      document.getElementById("authScreenTitle").textContent = "내 프로필 수정";
-      document.getElementById("authScreen").classList.remove("hidden");
-      document.getElementById("authScreen").style.display = "flex";
-      renderProfileSetupAvatarUI();
-    };
-
-    // ---------------------------------------------------------------------
-    // [2단계 화면] 메인 그룹 허브 렌더링 & 새 그룹 생성 / 초대 코드 가입
-    // ---------------------------------------------------------------------
-    async function syncJoinedGroupsFromFirestore() {
-      if (state.useFallbackMap || !state.userProfile) return;
-
-      // 사용자 전용 그룹 인덱스(userGroups/{uid}/groups)와 로컬 목록 동기화
-      try {
-        const userGroupsSnap = await getDocs(collection(fbDb, "userGroups", state.userProfile.uid, "groups"));
-        const remoteMap = new Map();
-        userGroupsSnap.forEach(d => remoteMap.set(d.id, d.data()));
-
-        state.joinedGroups.forEach(localG => {
-          if (!remoteMap.has(localG.code)) {
-            remoteMap.set(localG.code, localG);
-          }
-        });
-
-        const validGroups = [];
-        for (const [code, meta] of remoteMap.entries()) {
-          const memberDoc = await getDoc(doc(fbDb, "groups", code, "members", state.userProfile.uid));
-          if (memberDoc.exists()) {
-            const allMembersSnap = await getDocs(collection(fbDb, "groups", code, "members"));
-            validGroups.push({
-              code,
-              name: meta.name || `그룹 ${code}`,
-              joinedAt: memberDoc.data().joinedAt || meta.joinedAt || Date.now(),
-              memberCount: allMembersSnap.size
-            });
-          } else {
-            // 이미 해제되었거나 탈퇴한 그룹 정리
-            await deleteDoc(doc(fbDb, "userGroups", state.userProfile.uid, "groups", code)).catch(() => {});
-          }
-        }
-
-        state.joinedGroups = validGroups;
-        saveJoinedGroups();
-      } catch (err) {
-        console.warn("가입 그룹 동기화 안내:", err.message);
-      }
-    }
-
-    function showMainGroupHubScreen() {
-      stopActiveGroupSubscriptions();
-      state.activeGroupCode = null;
-
-      document.getElementById("authScreen").classList.add("hidden");
-      document.getElementById("authScreen").style.display = "none";
-      document.getElementById("mapScreen").classList.add("hidden");
-      document.getElementById("mapScreen").style.display = "none";
-
-      const hubEl = document.getElementById("hubScreen");
-      hubEl.classList.remove("hidden");
-      hubEl.style.display = "flex";
-
-      renderHubProfileAndList();
-    }
-
-    window.goToGroupHub = async function() {
-      await syncJoinedGroupsFromFirestore();
-      showMainGroupHubScreen();
-    };
-
-    function renderHubProfileAndList() {
-      const p = state.userProfile;
-      if (!p) return;
-
-      const avatarBox = document.getElementById("hubMyAvatarBox");
-      if (p.customFaceDataUrl) {
-        avatarBox.innerHTML = `<img src="${p.customFaceDataUrl}" alt="내 얼굴" class="w-full h-full object-cover" />`;
-      } else {
-        avatarBox.textContent = p.emoji;
-      }
-
-      document.getElementById("hubMyNameText").textContent = p.name;
-      document.getElementById("hubMyPhoneText").textContent = p.phone;
-      document.getElementById("hubGroupCountBadge").textContent = `${state.joinedGroups.length}개`;
-
-      const listEl = document.getElementById("hubGroupList");
-      const emptyEl = document.getElementById("hubEmptyState");
-
-      if (state.joinedGroups.length === 0) {
-        listEl.innerHTML = "";
-        emptyEl.classList.remove("hidden");
-        return;
-      }
-
-      emptyEl.classList.add("hidden");
-      listEl.innerHTML = state.joinedGroups.map(g => `
-        <div onclick="enterSpecificGroupMap('${g.code}')"
-          class="p-4 rounded-2xl bg-white hover:bg-blue-50/40 active:scale-[0.99] border border-slate-200 shadow-2xs flex items-center justify-between gap-3 cursor-pointer transition">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-lg font-extrabold shrink-0 shadow-2xs">
-              📍
-            </div>
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <h4 class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(g.name)}</h4>
-                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] font-bold shrink-0">${g.code}</span>
-              </div>
-              <p class="text-[11px] text-emerald-600 font-semibold mt-0.5">
-                ● 실시간 위치 공유 중 ${g.memberCount ? `• 참여 ${g.memberCount}명` : ""}
-              </p>
-            </div>
-          </div>
-          <span class="shrink-0 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-bold">
-            지도 보기 &gt;
-          </span>
-        </div>
-      `).join("");
-    }
-
-    // 새 그룹 만들기 / 초대 코드로 그룹 가입 모달
-    window.openJoinOrCreateModal = function(mode, prefillCode = "") {
-      const badge = document.getElementById("jcModalBadge");
-      const title = document.getElementById("jcModalTitle");
-      const desc = document.getElementById("jcModalDesc");
-      const nameInput = document.getElementById("jcGroupNameInput");
-      const codeInput = document.getElementById("jcGroupCodeInput");
-      const regenBtn = document.getElementById("jcRegenCodeBtn");
-      const submitBtn = document.getElementById("jcSubmitBtn");
-
-      nameInput.value = "";
-      if (mode === "create") {
-        badge.textContent = "새 그룹 만들기";
-        title.textContent = "새 위치 공유 그룹 만들기";
-        desc.textContent = "생성 즉시 내 그룹 목록에 추가되며 실시간 위치 공유가 시작됩니다.";
-        regenBtn.classList.remove("hidden");
-        codeInput.value = generateRandomCodeString();
-        nameInput.placeholder = "예: 우리 가족, 주말 캠핑팀";
-        submitBtn.textContent = "그룹 생성하고 입장";
-      } else {
-        badge.textContent = "초대 코드 가입";
-        title.textContent = "초대 코드로 기존 그룹 가입";
-        desc.textContent = "가족이나 모임에서 공유받은 초대 코드를 입력해 참여하세요.";
-        regenBtn.classList.add("hidden");
-        codeInput.value = prefillCode || "";
-        nameInput.placeholder = "예: 친가 가족, 동창 모임 (비워두면 코드명 사용)";
-        submitBtn.textContent = "가입하고 지도 보기";
-      }
-
-      document.getElementById("groupJoinCreateModal").classList.remove("hidden");
-    };
-
-    window.closeJoinOrCreateModal = function() {
-      document.getElementById("groupJoinCreateModal").classList.add("hidden");
-    };
-
-    window.fillRandomCodeInModal = function() {
-      document.getElementById("jcGroupCodeInput").value = generateRandomCodeString();
-    };
-
-    function generateRandomCodeString() {
-      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      let code = "";
-      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
-      return code;
-    }
-
-    window.submitJoinOrCreateGroup = async function() {
-      const code = document.getElementById("jcGroupCodeInput").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
-      let groupAlias = document.getElementById("jcGroupNameInput").value.trim();
-
-      if (code.length < 4) {
-        showToast("4자리 이상의 영문/숫자 초대 코드를 입력해 주세요.");
-        return;
-      }
-      if (!groupAlias) {
-        groupAlias = `그룹 ${code}`;
-      }
-
-      const submitBtn = document.getElementById("jcSubmitBtn");
-      submitBtn.disabled = true;
-      submitBtn.textContent = "연결 중...";
-
-      try {
-        const now = Date.now();
-        const existingIdx = state.joinedGroups.findIndex(g => g.code === code);
-        if (existingIdx >= 0) {
-          state.joinedGroups[existingIdx].name = groupAlias;
+        if (state.customFaceDataUrl) {
+          previewCard.classList.remove("hidden");
+          previewImg.src = state.customFaceDataUrl;
         } else {
-          state.joinedGroups.push({
-            code,
-            name: groupAlias,
-            joinedAt: now,
-            memberCount: 1
-          });
+          previewCard.classList.add("hidden");
         }
-        saveJoinedGroups();
 
-        if (!state.useFallbackMap) {
-          const { uid, name, phone, profileId, profileLabel, emoji, color, customFaceDataUrl } = state.userProfile;
-          const groupDocRef = doc(fbDb, "groups", code);
-          const groupSnap = await getDoc(groupDocRef);
-          if (!groupSnap.exists()) {
-            await setDoc(groupDocRef, {
-              code,
-              hadMultipleMembers: false,
-              createdAt: serverTimestamp()
-            });
+        const grid = document.getElementById("avatarSelectorGrid");
+        grid.innerHTML = PROFILE_TYPES.map(p => {
+          const isSelected = !state.customFaceDataUrl && p.id === state.selectedProfileId;
+          return `
+            <button type="button" onclick="selectProfileType('${p.id}')"
+              class="flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition ${
+                isSelected
+                  ? "border-blue-600 bg-blue-50/70 shadow-2xs"
+                  : "border-slate-200 bg-slate-50 hover:bg-slate-100"
+              }">
+              <span class="text-2xl mb-1">${p.emoji}</span>
+              <span class="text-xs font-bold ${isSelected ? "text-blue-700" : "text-slate-700"}">${p.label}</span>
+            </button>
+          `;
+        }).join("");
+      }
+
+      window.selectProfileType = function(profileId) {
+        state.selectedProfileId = profileId;
+        state.customFaceDataUrl = "";
+        renderProfileSetupAvatarUI();
+      };
+
+      // ---------------------------------------------------------------------
+      // 영구 SMS 인증 세션 감지 & 기존 가입 그룹 복원
+      // ---------------------------------------------------------------------
+      fbAuth.onAuthStateChanged(async (user) => {
+        try {
+          const savedProfile = loadSavedProfileMeta();
+          const savedGroups = loadSavedGroups();
+          if (savedGroups.length > 0) {
+            state.joinedGroups = savedGroups;
           }
 
-          await setDoc(doc(fbDb, "groups", code, "members", uid), {
+          if (user && user.phoneNumber) {
+            state.isPhoneVerified = true;
+            state.firebaseUid = user.uid;
+            state.verifiedPhoneFormatted = formatDisplayPhone(user.phoneNumber);
+            updatePhoneAuthUI();
+
+            if (savedProfile && savedProfile.name) {
+              state.selectedProfileId = savedProfile.profileId || "adult_male";
+              state.customFaceDataUrl = savedProfile.customFaceDataUrl || "";
+              document.getElementById("regName").value = savedProfile.name;
+              renderProfileSetupAvatarUI();
+
+              buildUserProfileObject(savedProfile.name);
+              await syncJoinedGroupsFromFirestore();
+              startGlobalBackgroundLocationSync();
+              showMainGroupHubScreen();
+
+              if (state.pendingInviteCode) {
+                openJoinOrCreateModal("join", state.pendingInviteCode);
+                state.pendingInviteCode = "";
+              }
+            }
+          } else {
+            if (savedProfile && savedProfile.name) {
+              document.getElementById("regName").value = savedProfile.name;
+              state.selectedProfileId = savedProfile.profileId || "adult_male";
+              state.customFaceDataUrl = savedProfile.customFaceDataUrl || "";
+              renderProfileSetupAvatarUI();
+            }
+            updatePhoneAuthUI();
+          }
+        } finally {
+          authCheckCompleted = true;
+          tryDismissSplashOverlay();
+        }
+      });
+
+      // 네트워크 지연 시에도 스플래시 화면이 무한 대기하지 않도록 최대 3.5초 안전 해제 타이머
+      setTimeout(() => {
+        authCheckCompleted = true;
+        tryDismissSplashOverlay();
+      }, 3500);
+
+      function updatePhoneAuthUI() {
+        const verifiedBox = document.getElementById("verifiedSessionBox");
+        const unverifiedBox = document.getElementById("unverifiedSmsBox");
+        const phoneDisplay = document.getElementById("verifiedPhoneDisplay");
+
+        if (state.isPhoneVerified && state.firebaseUid) {
+          verifiedBox.classList.remove("hidden");
+          unverifiedBox.classList.add("hidden");
+          phoneDisplay.textContent = `${state.verifiedPhoneFormatted || "휴대폰"} 인증 완료됨`;
+        } else {
+          verifiedBox.classList.add("hidden");
+          unverifiedBox.classList.remove("hidden");
+        }
+      }
+
+      window.resetPhoneSessionForChange = async function() {
+        try {
+          await fbAuth.signOut();
+        } catch (e) {}
+        state.isPhoneVerified = false;
+        state.firebaseUid = null;
+        state.verifiedPhoneFormatted = "";
+        confirmationResult = null;
+        document.getElementById("smsCodeBox").classList.add("hidden");
+        document.getElementById("regSmsCode").value = "";
+        document.getElementById("phoneAuthStatus").innerHTML = `ℹ️ 새 휴대폰 번호를 입력하고 인증번호 발송을 눌러주세요.`;
+        updatePhoneAuthUI();
+      };
+
+      function formatDisplayPhone(e164) {
+        const digits = String(e164).replace(/\D/g, "");
+        let local = digits.startsWith("82") ? "0" + digits.slice(2) : digits;
+        if (local.length === 11) return `${local.slice(0, 3)}-${local.slice(3, 7)}-${local.slice(7)}`;
+        if (local.length === 10) return `${local.slice(0, 3)}-${local.slice(3, 6)}-${local.slice(6)}`;
+        return local;
+      }
+
+      function saveProfileMeta(profileObj) {
+        try {
+          localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(profileObj));
+        } catch (e) {}
+      }
+
+      function loadSavedProfileMeta() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_PROFILE);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function saveJoinedGroups() {
+        try {
+          localStorage.setItem(STORAGE_KEY_GROUPS, JSON.stringify(state.joinedGroups));
+        } catch (e) {}
+      }
+
+      function loadSavedGroups() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_GROUPS);
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      // ---------------------------------------------------------------------
+      // 휴대폰 SMS 인증번호 발송 및 확인
+      // ---------------------------------------------------------------------
+      function formatKoreanE164(rawPhone) {
+        const digits = rawPhone.replace(/\D/g, "");
+        if (digits.startsWith("82")) return "+" + digits;
+        if (digits.startsWith("0")) return "+82" + digits.slice(1);
+        return "+82" + digits;
+      }
+
+      window.sendSmsVerification = async function() {
+        const rawPhone = document.getElementById("regPhone").value.trim();
+        if (rawPhone.replace(/\D/g, "").length < 10) {
+          showToast("올바른 휴대폰 번호(10~11자리)를 입력해 주세요.");
+          return;
+        }
+
+        const statusEl = document.getElementById("phoneAuthStatus");
+        const sendBtn = document.getElementById("sendSmsBtn");
+
+        try {
+          sendBtn.disabled = true;
+          statusEl.innerHTML = `<span class="text-slate-600">인증번호를 발송하는 중입니다...</span>`;
+
+          if (!recaptchaVerifier) {
+            recaptchaVerifier = new firebase.auth.RecaptchaVerifier("recaptcha-container", { size: "invisible" });
+          }
+
+          const e164Phone = formatKoreanE164(rawPhone);
+          confirmationResult = await fbAuth.signInWithPhoneNumber(e164Phone, recaptchaVerifier);
+
+          document.getElementById("smsCodeBox").classList.remove("hidden");
+          statusEl.innerHTML = `<span class="text-blue-600 font-bold">📩 문자로 발송된 6자리 인증번호를 입력해 주세요.</span>`;
+          sendBtn.textContent = "재발송";
+        } catch (err) {
+          console.error("SMS 발송 오류:", err);
+          let guideMsg = err.message;
+          if (err.code === "auth/unauthorized-domain") {
+            guideMsg = "현재 도메인이 Firebase '승인된 도메인'에 등록되지 않았습니다.";
+          } else if (err.code === "auth/operation-not-allowed") {
+            guideMsg = "Firebase Authentication > Settings > SMS 지역 정책에서 대한민국(+82)을 허용해 주세요.";
+          }
+          statusEl.innerHTML = `<span class="text-rose-600 font-bold">발송 실패: ${guideMsg}</span>`;
+        } finally {
+          sendBtn.disabled = false;
+        }
+      };
+
+      window.verifySmsCode = async function() {
+        const code = document.getElementById("regSmsCode").value.trim();
+        const statusEl = document.getElementById("phoneAuthStatus");
+        const verifyBtn = document.getElementById("verifySmsBtn");
+
+        if (code.length !== 6) {
+          showToast("6자리 인증번호를 입력해 주세요.");
+          return;
+        }
+        if (!confirmationResult) {
+          showToast("먼저 인증번호 발송 버튼을 눌러주세요.");
+          return;
+        }
+
+        try {
+          verifyBtn.disabled = true;
+          const result = await confirmationResult.confirm(code);
+          state.isPhoneVerified = true;
+          state.firebaseUid = result.user.uid;
+          state.verifiedPhoneFormatted = formatDisplayPhone(result.user.phoneNumber || document.getElementById("regPhone").value);
+          updatePhoneAuthUI();
+          showToast("✅ 휴대폰 인증 완료! 앞으로 재인증 없이 유지됩니다.");
+        } catch (err) {
+          verifyBtn.disabled = false;
+          statusEl.innerHTML = `<span class="text-rose-600 font-bold">인증번호가 일치하지 않습니다.</span>`;
+        }
+      };
+
+      // ---------------------------------------------------------------------
+      // [1단계 -> 2단계] 프로필 저장 및 메인 그룹 허브 이동
+      // ---------------------------------------------------------------------
+      function buildUserProfileObject(name) {
+        const profileMeta = PROFILE_TYPES.find(p => p.id === state.selectedProfileId) || PROFILE_TYPES[0];
+        state.userProfile = {
+          uid: state.firebaseUid,
+          name,
+          phone: state.verifiedPhoneFormatted,
+          profileId: profileMeta.id,
+          profileLabel: profileMeta.label,
+          emoji: profileMeta.emoji,
+          color: profileMeta.color,
+          customFaceDataUrl: state.customFaceDataUrl || ""
+        };
+        saveProfileMeta(state.userProfile);
+        return state.userProfile;
+      }
+
+      window.completeProfileAndGoHub = async function() {
+        const name = document.getElementById("regName").value.trim();
+        if (!name) {
+          showToast("내 이름을 입력해 주세요.");
+          return;
+        }
+
+        if (!state.isPhoneVerified && isSandboxedPreview) {
+          state.isPhoneVerified = true;
+          state.firebaseUid = "preview_user_" + Math.floor(Math.random() * 10000);
+          state.verifiedPhoneFormatted = "010-0000-0000 (미리보기)";
+          state.useFallbackMap = true;
+        }
+
+        if (!state.isPhoneVerified || !state.firebaseUid) {
+          showToast("먼저 휴대폰 번호 SMS 인증을 완료해 주세요.");
+          return;
+        }
+
+        buildUserProfileObject(name);
+
+        await broadcastMyProfileAndLocationToAllGroups();
+        await syncJoinedGroupsFromFirestore();
+        startGlobalBackgroundLocationSync();
+        showMainGroupHubScreen();
+
+        if (state.pendingInviteCode) {
+          openJoinOrCreateModal("join", state.pendingInviteCode);
+          state.pendingInviteCode = "";
+        }
+      };
+
+      window.openProfileEditScreen = function() {
+        document.getElementById("authScreenTitle").textContent = "내 프로필 수정";
+        document.getElementById("authScreen").classList.remove("hidden");
+        document.getElementById("authScreen").style.display = "flex";
+        renderProfileSetupAvatarUI();
+      };
+
+      // ---------------------------------------------------------------------
+      // [2단계 화면] 메인 그룹 허브 렌더링 & 새 그룹 생성 / 초대 코드 가입
+      // ---------------------------------------------------------------------
+      async function syncJoinedGroupsFromFirestore() {
+        if (state.useFallbackMap || !state.userProfile) return;
+
+        try {
+          const userGroupsSnap = await fbDb.collection("userGroups").doc(state.userProfile.uid).collection("groups").get();
+          const remoteMap = new Map();
+          userGroupsSnap.forEach(d => remoteMap.set(d.id, d.data()));
+
+          state.joinedGroups.forEach(localG => {
+            if (!remoteMap.has(localG.code)) {
+              remoteMap.set(localG.code, localG);
+            }
+          });
+
+          const validGroups = [];
+          for (const [code, meta] of remoteMap.entries()) {
+            const memberDoc = await fbDb.collection("groups").doc(code).collection("members").doc(state.userProfile.uid).get();
+            if (memberDoc.exists) {
+              const allMembersSnap = await fbDb.collection("groups").doc(code).collection("members").get();
+              validGroups.push({
+                code,
+                name: meta.name || `그룹 ${code}`,
+                joinedAt: memberDoc.data().joinedAt || meta.joinedAt || Date.now(),
+                memberCount: allMembersSnap.size
+              });
+            } else {
+              await fbDb.collection("userGroups").doc(state.userProfile.uid).collection("groups").doc(code).delete().catch(() => {});
+            }
+          }
+
+          state.joinedGroups = validGroups;
+          saveJoinedGroups();
+        } catch (err) {
+          console.warn("가입 그룹 동기화 안내:", err.message);
+        }
+      }
+
+      function showMainGroupHubScreen() {
+        stopActiveGroupSubscriptions();
+        state.activeGroupCode = null;
+
+        document.getElementById("authScreen").classList.add("hidden");
+        document.getElementById("authScreen").style.display = "none";
+        document.getElementById("mapScreen").classList.add("hidden");
+        document.getElementById("mapScreen").style.display = "none";
+
+        const hubEl = document.getElementById("hubScreen");
+        hubEl.classList.remove("hidden");
+        hubEl.style.display = "flex";
+
+        renderHubProfileAndList();
+      }
+
+      window.goToGroupHub = async function() {
+        await syncJoinedGroupsFromFirestore();
+        showMainGroupHubScreen();
+      };
+
+      function renderHubProfileAndList() {
+        const p = state.userProfile;
+        if (!p) return;
+
+        const avatarBox = document.getElementById("hubMyAvatarBox");
+        if (p.customFaceDataUrl) {
+          avatarBox.innerHTML = `<img src="${p.customFaceDataUrl}" alt="내 얼굴" class="w-full h-full object-cover" />`;
+        } else {
+          avatarBox.textContent = p.emoji;
+        }
+
+        document.getElementById("hubMyNameText").textContent = p.name;
+        document.getElementById("hubMyPhoneText").textContent = p.phone;
+        document.getElementById("hubGroupCountBadge").textContent = `${state.joinedGroups.length}개`;
+
+        const listEl = document.getElementById("hubGroupList");
+        const emptyEl = document.getElementById("hubEmptyState");
+
+        if (state.joinedGroups.length === 0) {
+          listEl.innerHTML = "";
+          emptyEl.classList.remove("hidden");
+          return;
+        }
+
+        emptyEl.classList.add("hidden");
+        listEl.innerHTML = state.joinedGroups.map(g => `
+          <div onclick="enterSpecificGroupMap('${g.code}')"
+            class="p-4 rounded-2xl bg-white hover:bg-blue-50/40 active:scale-[0.99] border border-slate-200 shadow-2xs flex items-center justify-between gap-3 cursor-pointer transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-lg font-extrabold shrink-0 shadow-2xs">
+                📍
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h4 class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(g.name)}</h4>
+                  <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] font-bold shrink-0">${g.code}</span>
+                </div>
+                <p class="text-[11px] text-emerald-600 font-semibold mt-0.5">
+                  ● 실시간 위치 공유 중 ${g.memberCount ? `• 참여 ${g.memberCount}명` : ""}
+                </p>
+              </div>
+            </div>
+            <span class="shrink-0 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-bold">
+              지도 보기 &gt;
+            </span>
+          </div>
+        `).join("");
+      }
+
+      window.openJoinOrCreateModal = function(mode, prefillCode = "") {
+        const badge = document.getElementById("jcModalBadge");
+        const title = document.getElementById("jcModalTitle");
+        const desc = document.getElementById("jcModalDesc");
+        const nameInput = document.getElementById("jcGroupNameInput");
+        const codeInput = document.getElementById("jcGroupCodeInput");
+        const regenBtn = document.getElementById("jcRegenCodeBtn");
+        const submitBtn = document.getElementById("jcSubmitBtn");
+
+        nameInput.value = "";
+        if (mode === "create") {
+          badge.textContent = "새 그룹 만들기";
+          title.textContent = "새 위치 공유 그룹 만들기";
+          desc.textContent = "생성 즉시 내 그룹 목록에 추가되며 실시간 위치 공유가 시작됩니다.";
+          regenBtn.classList.remove("hidden");
+          codeInput.value = generateRandomCodeString();
+          nameInput.placeholder = "예: 우리 가족, 주말 캠핑팀";
+          submitBtn.textContent = "그룹 생성하고 입장";
+        } else {
+          badge.textContent = "초대 코드 가입";
+          title.textContent = "초대 코드로 기존 그룹 가입";
+          desc.textContent = "가족이나 모임에서 공유받은 초대 코드를 입력해 참여하세요.";
+          regenBtn.classList.add("hidden");
+          codeInput.value = prefillCode || "";
+          nameInput.placeholder = "예: 친가 가족, 동창 모임 (비워두면 코드명 사용)";
+          submitBtn.textContent = "가입하고 지도 보기";
+        }
+
+        document.getElementById("groupJoinCreateModal").classList.remove("hidden");
+      };
+
+      window.closeJoinOrCreateModal = function() {
+        document.getElementById("groupJoinCreateModal").classList.add("hidden");
+      };
+
+      window.fillRandomCodeInModal = function() {
+        document.getElementById("jcGroupCodeInput").value = generateRandomCodeString();
+      };
+
+      function generateRandomCodeString() {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let code = "";
+        for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+        return code;
+      }
+
+      window.submitJoinOrCreateGroup = async function() {
+        const code = document.getElementById("jcGroupCodeInput").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+        let groupAlias = document.getElementById("jcGroupNameInput").value.trim();
+
+        if (code.length < 4) {
+          showToast("4자리 이상의 영문/숫자 초대 코드를 입력해 주세요.");
+          return;
+        }
+        if (!groupAlias) {
+          groupAlias = `그룹 ${code}`;
+        }
+
+        const submitBtn = document.getElementById("jcSubmitBtn");
+        submitBtn.disabled = true;
+        submitBtn.textContent = "연결 중...";
+
+        try {
+          const now = Date.now();
+          const existingIdx = state.joinedGroups.findIndex(g => g.code === code);
+          if (existingIdx >= 0) {
+            state.joinedGroups[existingIdx].name = groupAlias;
+          } else {
+            state.joinedGroups.push({
+              code,
+              name: groupAlias,
+              joinedAt: now,
+              memberCount: 1
+            });
+          }
+          saveJoinedGroups();
+
+          if (!state.useFallbackMap) {
+            const { uid, name, phone, profileId, profileLabel, emoji, color, customFaceDataUrl } = state.userProfile;
+            const groupDocRef = fbDb.collection("groups").doc(code);
+            const groupSnap = await groupDocRef.get();
+            if (!groupSnap.exists) {
+              await groupDocRef.set({
+                code,
+                hadMultipleMembers: false,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+              });
+            }
+
+            await groupDocRef.collection("members").doc(uid).set({
+              uid, name, phone, profileId, profileLabel, emoji, color,
+              customFaceDataUrl: customFaceDataUrl || "",
+              lat: state.lastCenterLat,
+              lng: state.lastCenterLng,
+              accuracy: state.lastAccuracy,
+              joinedAt: now,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+
+            await fbDb.collection("userGroups").doc(uid).collection("groups").doc(code).set({
+              code,
+              name: groupAlias,
+              joinedAt: now
+            }, { merge: true });
+          }
+
+          closeJoinOrCreateModal();
+          await enterSpecificGroupMap(code);
+        } catch (err) {
+          console.error("그룹 추가 오류:", err);
+          showToast("그룹 연결 중 오류가 발생했습니다: " + err.message);
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "그룹 추가하고 입장";
+        }
+      };
+
+      // ---------------------------------------------------------------------
+      // 전 그룹 동시 실시간 위치 동기화 (그룹 탈퇴 전까지 위치 공유 OFF 불가)
+      // ---------------------------------------------------------------------
+      function startGlobalBackgroundLocationSync() {
+        if (state.watchId !== null || !("geolocation" in navigator)) return;
+
+        state.watchId = navigator.geolocation.watchPosition(
+          async (pos) => {
+            const { latitude, longitude, accuracy } = pos.coords;
+            // 초기 좌표가 잡히지 않았거나 정밀도 150m 이내인 좌표 우선 반영
+            if (!state.initialCentered || accuracy <= 150 || !state.lastAccuracy || accuracy <= state.lastAccuracy) {
+              state.lastCenterLat = latitude;
+              state.lastCenterLng = longitude;
+              state.lastAccuracy = Math.round(accuracy);
+            }
+
+            if (!state.initialCentered && state.naverMap && window.naver && window.naver.maps) {
+              state.initialCentered = true;
+              state.naverMap.panTo(new naver.maps.LatLng(latitude, longitude));
+            }
+
+            await broadcastMyProfileAndLocationToAllGroups();
+          },
+          (err) => {
+            console.warn("GPS 위치 수신 대기:", err.message);
+          },
+          { enableHighAccuracy: true, maximumAge: 4000, timeout: 10000 }
+        );
+      }
+
+      async function broadcastMyProfileAndLocationToAllGroups() {
+        if (state.useFallbackMap || !state.userProfile || state.joinedGroups.length === 0) return;
+
+        const { uid, name, phone, profileId, profileLabel, emoji, color, customFaceDataUrl } = state.userProfile;
+        const updates = state.joinedGroups.map(g =>
+          fbDb.collection("groups").doc(g.code).collection("members").doc(uid).set({
             uid, name, phone, profileId, profileLabel, emoji, color,
             customFaceDataUrl: customFaceDataUrl || "",
             lat: state.lastCenterLat,
             lng: state.lastCenterLng,
             accuracy: state.lastAccuracy,
-            joinedAt: now,
-            updatedAt: serverTimestamp()
-          }, { merge: true });
-
-          await setDoc(doc(fbDb, "userGroups", uid, "groups", code), {
-            code,
-            name: groupAlias,
-            joinedAt: now
-          }, { merge: true });
-        }
-
-        closeJoinOrCreateModal();
-        await enterSpecificGroupMap(code);
-      } catch (err) {
-        console.error("그룹 추가 오류:", err);
-        showToast("그룹 연결 중 오류가 발생했습니다: " + err.message);
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "그룹 추가하고 입장";
-      }
-    };
-
-    // ---------------------------------------------------------------------
-    // 전 그룹 동시 실시간 위치 동기화 (그룹 탈퇴 전까지 위치 공유 OFF 불가)
-    // ---------------------------------------------------------------------
-    function startGlobalBackgroundLocationSync() {
-      if (state.watchId !== null || !("geolocation" in navigator)) return;
-
-      state.watchId = navigator.geolocation.watchPosition(
-        async (pos) => {
-          const { latitude, longitude, accuracy } = pos.coords;
-          state.lastCenterLat = latitude;
-          state.lastCenterLng = longitude;
-          state.lastAccuracy = Math.round(accuracy);
-
-          if (!state.initialCentered && state.naverMap && window.naver && window.naver.maps) {
-            state.initialCentered = true;
-            state.naverMap.panTo(new naver.maps.LatLng(latitude, longitude));
-          }
-
-          await broadcastMyProfileAndLocationToAllGroups();
-        },
-        (err) => {
-          console.warn("GPS 위치 수신 대기:", err.message);
-        },
-        { enableHighAccuracy: true, maximumAge: 4000, timeout: 10000 }
-      );
-    }
-
-    async function broadcastMyProfileAndLocationToAllGroups() {
-      if (state.useFallbackMap || !state.userProfile || state.joinedGroups.length === 0) return;
-
-      const { uid, name, phone, profileId, profileLabel, emoji, color, customFaceDataUrl } = state.userProfile;
-      const updates = state.joinedGroups.map(g =>
-        setDoc(doc(fbDb, "groups", g.code, "members", uid), {
-          uid, name, phone, profileId, profileLabel, emoji, color,
-          customFaceDataUrl: customFaceDataUrl || "",
-          lat: state.lastCenterLat,
-          lng: state.lastCenterLng,
-          accuracy: state.lastAccuracy,
-          updatedAt: serverTimestamp()
-        }, { merge: true }).catch(() => {})
-      );
-      await Promise.all(updates);
-    }
-
-    window.refreshMyGpsPrecision = function() {
-      if ("geolocation" in navigator) {
-        showToast("📡 현재 GPS 위치를 정밀 재측정합니다...");
-        navigator.geolocation.getCurrentPosition(
-          async (pos) => {
-            state.lastCenterLat = pos.coords.latitude;
-            state.lastCenterLng = pos.coords.longitude;
-            state.lastAccuracy = Math.round(pos.coords.accuracy);
-            await broadcastMyProfileAndLocationToAllGroups();
-            focusOnMe();
-          },
-          () => focusOnMe(),
-          { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true }).catch(() => {})
         );
-      } else {
-        focusOnMe();
-      }
-    };
-
-    // ---------------------------------------------------------------------
-    // [3단계 화면] 특정 그룹 지도 화면 진입 및 상단 그룹 필터 바 전환
-    // ---------------------------------------------------------------------
-    window.enterSpecificGroupMap = async function(groupCode) {
-      stopActiveGroupSubscriptions();
-
-      state.activeGroupCode = groupCode;
-      state.members = [];
-      state.messages = [];
-      state.hadMultipleMembers = false;
-      state.isDissolving = false;
-      state.unreadCount = 0;
-      state.isChatOpen = false;
-      updateUnreadBadge();
-
-      const groupMeta = state.joinedGroups.find(g => g.code === groupCode) || { code: groupCode, name: `그룹 ${groupCode}`, joinedAt: Date.now() };
-
-      // 화면 전환: 허브 숨기고 지도 화면 표시
-      document.getElementById("authScreen").classList.add("hidden");
-      document.getElementById("hubScreen").classList.add("hidden");
-      document.getElementById("hubScreen").style.display = "none";
-
-      const mapEl = document.getElementById("mapScreen");
-      mapEl.classList.remove("hidden");
-      mapEl.style.display = "flex";
-
-      document.getElementById("activeGroupTitleLabel").textContent = groupMeta.name;
-      document.getElementById("activeGroupCodeLabel").textContent = groupCode;
-      document.getElementById("chatDrawerGroupTitle").textContent = `${groupMeta.name} 대화 기록`;
-
-      renderMapTopGroupFilterBar();
-
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-
-      if (!state.naverMap) {
-        initNaverMap(state.lastCenterLat, state.lastCenterLng);
-      } else {
-        triggerMapResizeRefresh();
+        await Promise.all(updates);
       }
 
-      if (state.useFallbackMap && isSandboxedPreview) {
-        const me = {
-          ...state.userProfile,
-          lat: state.lastCenterLat,
-          lng: state.lastCenterLng,
-          fx: 50,
-          fy: 52
-        };
-        state.members = [me];
-        updateGroupHeaderUI();
-        renderAllMapPinsAndBubbles();
-        return;
-      }
-
-      // 선택한 그룹의 실시간 메타/멤버/메시지 구독 시작
-      const groupDocRef = doc(fbDb, "groups", groupCode);
-      const myMemberRef = doc(fbDb, "groups", groupCode, "members", state.userProfile.uid);
-
-      const groupSnap = await getDoc(groupDocRef);
-      if (groupSnap.exists()) {
-        state.hadMultipleMembers = Boolean(groupSnap.data().hadMultipleMembers);
-      }
-
-      await setDoc(myMemberRef, {
-        ...state.userProfile,
-        lat: state.lastCenterLat,
-        lng: state.lastCenterLng,
-        accuracy: state.lastAccuracy,
-        joinedAt: groupMeta.joinedAt || Date.now(),
-        updatedAt: serverTimestamp()
-      }, { merge: true });
-
-      state.unsubGroupMeta = onSnapshot(groupDocRef, (snap) => {
-        if (snap.exists() && snap.data().hadMultipleMembers) {
-          state.hadMultipleMembers = true;
+      window.refreshMyGpsPrecision = function() {
+        if ("geolocation" in navigator) {
+          showToast("📡 현재 GPS 위치를 정밀 재측정합니다...");
+          navigator.geolocation.getCurrentPosition(
+            async (pos) => {
+              state.lastCenterLat = pos.coords.latitude;
+              state.lastCenterLng = pos.coords.longitude;
+              state.lastAccuracy = Math.round(pos.coords.accuracy);
+              await broadcastMyProfileAndLocationToAllGroups();
+              focusOnMe();
+            },
+            () => focusOnMe(),
+            { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+          );
+        } else {
+          focusOnMe();
         }
-      });
+      };
 
-      const membersCol = collection(fbDb, "groups", groupCode, "members");
-      state.unsubMembers = onSnapshot(membersCol, async (snapshot) => {
-        if (state.isDissolving || state.activeGroupCode !== groupCode) return;
+      // ---------------------------------------------------------------------
+      // [3단계 화면] 특정 그룹 지도 화면 진입 및 상단 그룹 필터 바 전환
+      // ---------------------------------------------------------------------
+      window.enterSpecificGroupMap = async function(groupCode) {
+        stopActiveGroupSubscriptions();
 
-        const list = [];
-        snapshot.forEach(d => list.push(d.data()));
-        state.members = list;
+        state.activeGroupCode = groupCode;
+        state.members = [];
+        state.messages = [];
+        state.hadMultipleMembers = false;
+        state.isDissolving = false;
+        state.unreadCount = 0;
+        state.isChatOpen = false;
+        updateUnreadBadge();
 
-        const idx = state.joinedGroups.findIndex(g => g.code === groupCode);
-        if (idx >= 0) {
-          state.joinedGroups[idx].memberCount = list.length;
-          saveJoinedGroups();
+        const groupMeta = state.joinedGroups.find(g => g.code === groupCode) || { code: groupCode, name: `그룹 ${groupCode}`, joinedAt: Date.now() };
+
+        document.getElementById("authScreen").classList.add("hidden");
+        document.getElementById("hubScreen").classList.add("hidden");
+        document.getElementById("hubScreen").style.display = "none";
+
+        const mapEl = document.getElementById("mapScreen");
+        mapEl.classList.remove("hidden");
+        mapEl.style.display = "flex";
+
+        document.getElementById("activeGroupTitleLabel").textContent = groupMeta.name;
+        document.getElementById("activeGroupCodeLabel").textContent = groupCode;
+        document.getElementById("chatDrawerGroupTitle").textContent = `${groupMeta.name} 대화 기록`;
+
+        renderMapTopGroupFilterBar();
+
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+        if (!state.naverMap) {
+          initNaverMap(state.lastCenterLat, state.lastCenterLng);
+        } else {
+          triggerMapResizeRefresh();
         }
 
-        if (list.length >= 2 && !state.hadMultipleMembers) {
-          state.hadMultipleMembers = true;
-          await setDoc(groupDocRef, { hadMultipleMembers: true }, { merge: true });
-        }
-
-        // 핵심 규칙: 2명 이상이었다가 1명만 남으면 해당 그룹 자동 해제
-        if (state.hadMultipleMembers && list.length === 1 && list[0].uid === state.userProfile.uid) {
-          state.isDissolving = true;
-          await cleanupAndDissolveGroup(groupCode, state.userProfile.uid);
+        if (state.useFallbackMap && isSandboxedPreview) {
+          const me = {
+            ...state.userProfile,
+            lat: state.lastCenterLat,
+            lng: state.lastCenterLng,
+            fx: 50,
+            fy: 52
+          };
+          state.members = [me];
+          updateGroupHeaderUI();
+          renderAllMapPinsAndBubbles();
           return;
         }
 
-        updateGroupHeaderUI();
-        renderAllMapPinsAndBubbles();
-      });
+        const groupDocRef = fbDb.collection("groups").doc(groupCode);
+        const myMemberRef = groupDocRef.collection("members").doc(state.userProfile.uid);
 
-      const msgsQuery = query(collection(fbDb, "groups", groupCode, "messages"), orderBy("createdAt", "asc"));
-      state.unsubMessages = onSnapshot(msgsQuery, (snapshot) => {
-        if (state.activeGroupCode !== groupCode) return;
-        const allMsgs = [];
-        const minJoinedAt = (groupMeta.joinedAt || 0) - 3000;
-        snapshot.forEach(d => {
-          const data = d.data();
-          if ((data.createdAt || 0) >= minJoinedAt) {
-            allMsgs.push({ id: d.id, ...data });
+        const groupSnap = await groupDocRef.get();
+        if (groupSnap.exists) {
+          state.hadMultipleMembers = Boolean(groupSnap.data().hadMultipleMembers);
+        }
+
+        await myMemberRef.set({
+          ...state.userProfile,
+          lat: state.lastCenterLat,
+          lng: state.lastCenterLng,
+          accuracy: state.lastAccuracy,
+          joinedAt: groupMeta.joinedAt || Date.now(),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        state.unsubGroupMeta = groupDocRef.onSnapshot((snap) => {
+          if (snap.exists && snap.data().hadMultipleMembers) {
+            state.hadMultipleMembers = true;
           }
         });
 
-        const prevLen = state.messages.length;
-        state.messages = allMsgs;
+        state.unsubMembers = groupDocRef.collection("members").onSnapshot(async (snapshot) => {
+          if (state.isDissolving || state.activeGroupCode !== groupCode) return;
 
-        if (!state.isChatOpen && allMsgs.length > prevLen) {
-          const lastMsg = allMsgs[allMsgs.length - 1];
-          if (lastMsg && lastMsg.senderId !== state.userProfile.uid) {
-            state.unreadCount += (allMsgs.length - prevLen);
-            updateUnreadBadge();
+          const list = [];
+          snapshot.forEach(d => list.push(d.data()));
+          state.members = list;
+
+          const idx = state.joinedGroups.findIndex(g => g.code === groupCode);
+          if (idx >= 0) {
+            state.joinedGroups[idx].memberCount = list.length;
+            saveJoinedGroups();
           }
+
+          if (list.length >= 2 && !state.hadMultipleMembers) {
+            state.hadMultipleMembers = true;
+            await groupDocRef.set({ hadMultipleMembers: true }, { merge: true });
+          }
+
+          if (state.hadMultipleMembers && list.length === 1 && list[0].uid === state.userProfile.uid) {
+            state.isDissolving = true;
+            await cleanupAndDissolveGroup(groupCode, state.userProfile.uid);
+            return;
+          }
+
+          updateGroupHeaderUI();
+          renderAllMapPinsAndBubbles();
+        });
+
+        state.unsubMessages = groupDocRef.collection("messages").orderBy("createdAt", "asc").onSnapshot((snapshot) => {
+          if (state.activeGroupCode !== groupCode) return;
+          const allMsgs = [];
+          const minJoinedAt = (groupMeta.joinedAt || 0) - 3000;
+          snapshot.forEach(d => {
+            const data = d.data();
+            if ((data.createdAt || 0) >= minJoinedAt) {
+              allMsgs.push({ id: d.id, ...data });
+            }
+          });
+
+          const prevLen = state.messages.length;
+          state.messages = allMsgs;
+
+          if (!state.isChatOpen && allMsgs.length > prevLen) {
+            const lastMsg = allMsgs[allMsgs.length - 1];
+            if (lastMsg && lastMsg.senderId !== state.userProfile.uid) {
+              state.unreadCount += (allMsgs.length - prevLen);
+              updateUnreadBadge();
+            }
+          }
+
+          renderAllMapPinsAndBubbles();
+          if (state.isChatOpen) renderChatHistory();
+        });
+      };
+
+      function renderMapTopGroupFilterBar() {
+        const bar = document.getElementById("mapGroupFilterBar");
+        bar.innerHTML = state.joinedGroups.map(g => {
+          const isActive = g.code === state.activeGroupCode;
+          return `
+            <button type="button" onclick="enterSpecificGroupMap('${g.code}')"
+              class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1 ${
+                isActive
+                  ? "bg-blue-600 text-white shadow-2xs"
+                  : "bg-slate-100 hover:bg-slate-200 text-slate-600"
+              }">
+              <span>${isActive ? "📍" : "👥"}</span>
+              <span>${escapeHtml(g.name)}</span>
+            </button>
+          `;
+        }).join("");
+      }
+
+      async function cleanupAndDissolveGroup(groupCode, myUid) {
+        stopActiveGroupSubscriptions();
+        state.joinedGroups = state.joinedGroups.filter(g => g.code !== groupCode);
+        saveJoinedGroups();
+
+        try {
+          const groupDocRef = fbDb.collection("groups").doc(groupCode);
+          await groupDocRef.collection("members").doc(myUid).delete();
+          await fbDb.collection("userGroups").doc(myUid).collection("groups").doc(groupCode).delete();
+          const msgsSnap = await groupDocRef.collection("messages").get();
+          const batch = fbDb.batch();
+          msgsSnap.forEach(m => batch.delete(m.ref));
+          batch.delete(groupDocRef);
+          await batch.commit();
+        } catch (e) {
+          console.error("그룹 자동 정리 오류:", e);
+        }
+        document.getElementById("groupDissolvedModal").classList.remove("hidden");
+      }
+
+      // ---------------------------------------------------------------------
+      // 네이버 지도 초기화 & 마커 렌더링
+      // ---------------------------------------------------------------------
+      function triggerMapResizeRefresh() {
+        window.dispatchEvent(new Event("resize"));
+        if (state.naverMap && window.naver && window.naver.maps) {
+          naver.maps.Event.trigger(state.naverMap, "resize");
+        }
+      }
+
+      function initNaverMap(centerLat, centerLng) {
+        if (window.__naverMapSdkState && window.__naverMapSdkState.authFailed) {
+          window.__enableFallbackMapMode("네이버 지도 인증 실패: 상단 배너의 주소를 NCP 콘솔에 등록해 주세요.");
+          return;
         }
 
+        if (state.useFallbackMap || !window.naver || !window.naver.maps) {
+          state.useFallbackMap = true;
+          document.getElementById("fallbackMapContainer").classList.remove("hidden");
+          const notice = document.getElementById("fallbackMapNotice");
+          if (notice) {
+            notice.textContent = isSandboxedPreview
+              ? "에디터 미리보기 지도 모드 (실제 Vercel 도메인에서는 네이버 지도가 표시됩니다)"
+              : "네이버 지도 SDK 로딩 대기 중입니다...";
+          }
+          renderAllMapPinsAndBubbles();
+          return;
+        }
+
+        document.getElementById("fallbackMapContainer").classList.add("hidden");
+        const containerEl = document.getElementById("naverMapContainer");
+
+        state.naverMap = new naver.maps.Map(containerEl, {
+          center: new naver.maps.LatLng(centerLat, centerLng),
+          zoom: 16,
+          zoomControl: false,
+          mapDataControl: false
+        });
+
+        requestAnimationFrame(() => triggerMapResizeRefresh());
+        setTimeout(() => triggerMapResizeRefresh(), 120);
+        setTimeout(() => triggerMapResizeRefresh(), 450);
+
+        renderAllMapPinsAndBubbles();
+      }
+
+      function buildMemberAvatarInnerHtml(member) {
+        if (member.customFaceDataUrl) {
+          return `<img src="${member.customFaceDataUrl}" alt="${escapeHtml(member.name)}" class="w-full h-full object-cover rounded-full" />`;
+        }
+        return `<span>${member.emoji || "👤"}</span>`;
+      }
+
+      function buildMemberPinHtml(member, activeMsg, currentTime) {
+        const isMe = state.userProfile && member.uid === state.userProfile.uid;
+        let bubbleHtml = "";
+
+        if (activeMsg) {
+          const totalLife = Math.max(1000, activeMsg.expiresAt - activeMsg.createdAt);
+          const remainingMs = Math.max(0, activeMsg.expiresAt - currentTime);
+          const remainingSec = Math.ceil(remainingMs / 1000);
+          const progressPct = Math.max(0, Math.min(100, (remainingMs / totalLife) * 100));
+
+          const bubbleBg = isMe ? "bg-blue-600 text-white speech-tail-me" : "bg-white text-slate-900 border border-slate-200";
+          const timerColor = isMe ? "text-blue-100" : "text-rose-500";
+          const barBg = isMe ? "bg-blue-400" : "bg-slate-100";
+          const barFill = isMe ? "bg-white" : "bg-blue-600";
+
+          bubbleHtml = `
+            <div class="bubble-enter speech-tail ${bubbleBg} absolute bottom-[72px] left-1/2 -translate-x-1/2 w-max max-w-[210px] px-3.5 py-2.5 rounded-2xl shadow-xl pointer-events-auto">
+              <p class="text-xs font-semibold leading-snug break-words">${escapeHtml(activeMsg.text)}</p>
+              <div class="flex items-center justify-between gap-2 mt-1.5">
+                <div class="flex-1 h-1 ${barBg} rounded-full overflow-hidden">
+                  <div class="h-full ${barFill}" style="width: ${progressPct}%"></div>
+                </div>
+                <span class="text-[10px] font-bold ${timerColor} tabular-nums">${remainingSec}초</span>
+              </div>
+            </div>
+          `;
+        }
+
+        const accText = member.accuracy ? ` (±${member.accuracy}m)` : "";
+
+        return `
+          <div class="relative flex flex-col items-center">
+            ${bubbleHtml}
+            <div class="relative flex flex-col items-center">
+              ${isMe ? `<div class="gps-ring absolute w-14 h-14 rounded-full bg-blue-500/30"></div>` : ""}
+              <div class="relative w-[52px] h-[52px] rounded-full bg-white shadow-lg flex items-center justify-center text-2xl border-[3px] overflow-visible" style="border-color: ${member.color || "#2563eb"}">
+                <div class="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
+                  ${buildMemberAvatarInnerHtml(member)}
+                </div>
+                <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white"></span>
+              </div>
+              <div class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/85 text-white text-[11px] font-bold shadow whitespace-nowrap">
+                ${escapeHtml(member.name)}<span class="text-[9px] text-slate-300 font-normal">${accText}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderAllMapPinsAndBubbles() {
+        const currentTime = Date.now();
+
+        if (state.useFallbackMap) {
+          const layer = document.getElementById("fallbackPinsLayer");
+          if (!layer) return;
+          layer.innerHTML = state.members.map(m => {
+            const activeMsg = getLatestActiveBubble(m.uid, currentTime);
+            return `
+              <div class="absolute -translate-x-1/2 -translate-y-1/2" style="left: ${m.fx || 50}%; top: ${m.fy || 52}%;">
+                ${buildMemberPinHtml(m, activeMsg, currentTime)}
+              </div>
+            `;
+          }).join("");
+          return;
+        }
+
+        if (!state.naverMap || !window.naver || !window.naver.maps) return;
+
+        const activeUids = new Set(state.members.map(m => m.uid));
+
+        Object.keys(state.naverMarkers).forEach(uid => {
+          if (!activeUids.has(uid)) {
+            state.naverMarkers[uid].setMap(null);
+            delete state.naverMarkers[uid];
+          }
+        });
+
+        state.members.forEach(m => {
+          const activeMsg = getLatestActiveBubble(m.uid, currentTime);
+          const pos = new naver.maps.LatLng(m.lat, m.lng);
+          const htmlContent = buildMemberPinHtml(m, activeMsg, currentTime);
+
+          if (!state.naverMarkers[m.uid]) {
+            state.naverMarkers[m.uid] = new naver.maps.Marker({
+              position: pos,
+              map: state.naverMap,
+              icon: {
+                content: htmlContent,
+                anchor: new naver.maps.Point(30, 36)
+              }
+            });
+          } else {
+            state.naverMarkers[m.uid].setPosition(pos);
+            state.naverMarkers[m.uid].setIcon({
+              content: htmlContent,
+              anchor: new naver.maps.Point(30, 36)
+            });
+          }
+        });
+      }
+
+      function getLatestActiveBubble(senderId, currentTime) {
+        const valid = state.messages.filter(msg => msg.senderId === senderId && msg.expiresAt > currentTime);
+        return valid.length > 0 ? valid[valid.length - 1] : null;
+      }
+
+      setInterval(() => {
+        if (!state.activeGroupCode) return;
         renderAllMapPinsAndBubbles();
         if (state.isChatOpen) renderChatHistory();
-      });
-    };
+      }, 1000);
 
-    // 지도 상단 그룹 필터 바 렌더링 (다른 그룹 탭 누르면 즉시 그 그룹 지도로 전환)
-    function renderMapTopGroupFilterBar() {
-      const bar = document.getElementById("mapGroupFilterBar");
-      bar.innerHTML = state.joinedGroups.map(g => {
-        const isActive = g.code === state.activeGroupCode;
-        return `
-          <button type="button" onclick="enterSpecificGroupMap('${g.code}')"
-            class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1 ${
-              isActive
-                ? "bg-blue-600 text-white shadow-2xs"
-                : "bg-slate-100 hover:bg-slate-200 text-slate-600"
-            }">
-            <span>${isActive ? "📍" : "👥"}</span>
-            <span>${escapeHtml(g.name)}</span>
-          </button>
-        `;
-      }).join("");
-    }
+      // ---------------------------------------------------------------------
+      // 메시지 전송 & '메시지 확인' 전체 채팅 내역 창
+      // ---------------------------------------------------------------------
+      async function postMessage(text) {
+        const trimmed = text.trim();
+        if (!trimmed || !state.userProfile || !state.activeGroupCode) return;
 
-    async function cleanupAndDissolveGroup(groupCode, myUid) {
-      stopActiveGroupSubscriptions();
-      state.joinedGroups = state.joinedGroups.filter(g => g.code !== groupCode);
-      saveJoinedGroups();
+        const now = Date.now();
+        const expiresAt = now + 60000;
+        const msgPayload = {
+          senderId: state.userProfile.uid,
+          senderName: state.userProfile.name,
+          senderEmoji: state.userProfile.emoji,
+          senderFaceUrl: state.userProfile.customFaceDataUrl || "",
+          text: trimmed,
+          createdAt: now,
+          expiresAt
+        };
 
-      try {
-        await deleteDoc(doc(fbDb, "groups", groupCode, "members", myUid));
-        await deleteDoc(doc(fbDb, "userGroups", myUid, "groups", groupCode));
-        const msgsSnap = await getDocs(collection(fbDb, "groups", groupCode, "messages"));
-        const batch = writeBatch(fbDb);
-        msgsSnap.forEach(m => batch.delete(m.ref));
-        batch.delete(doc(fbDb, "groups", groupCode));
-        await batch.commit();
-      } catch (e) {
-        console.error("그룹 자동 정리 오류:", e);
-      }
-      document.getElementById("groupDissolvedModal").classList.remove("hidden");
-    }
-
-    // ---------------------------------------------------------------------
-    // 네이버 지도 초기화 & 마커 렌더링 (갤러리 원형 얼굴 사진 또는 6종 이모지 지원)
-    // ---------------------------------------------------------------------
-    function triggerMapResizeRefresh() {
-      window.dispatchEvent(new Event("resize"));
-      if (state.naverMap && window.naver && window.naver.maps) {
-        naver.maps.Event.trigger(state.naverMap, "resize");
-      }
-    }
-
-    function initNaverMap(centerLat, centerLng) {
-      if (window.__naverMapSdkState && window.__naverMapSdkState.authFailed) {
-        window.__enableFallbackMapMode("네이버 지도 인증 실패: 상단 배너의 주소를 NCP 콘솔에 등록해 주세요.");
-        return;
-      }
-
-      if (state.useFallbackMap || !window.naver || !window.naver.maps) {
-        state.useFallbackMap = true;
-        document.getElementById("fallbackMapContainer").classList.remove("hidden");
-        const notice = document.getElementById("fallbackMapNotice");
-        if (notice) {
-          notice.textContent = isSandboxedPreview
-            ? "에디터 미리보기 지도 모드 (실제 Vercel 도메인에서는 네이버 지도가 표시됩니다)"
-            : "네이버 지도 SDK 로딩 대기 중입니다...";
+        if (state.useFallbackMap) {
+          state.messages.push({ id: "local_" + now, ...msgPayload });
+          renderAllMapPinsAndBubbles();
+          if (state.isChatOpen) renderChatHistory();
+          return;
         }
-        renderAllMapPinsAndBubbles();
-        return;
+
+        const uid = state.userProfile.uid;
+        const groupCode = state.activeGroupCode;
+        const groupDocRef = fbDb.collection("groups").doc(groupCode);
+        await Promise.all([
+          groupDocRef.collection("messages").add(msgPayload),
+          groupDocRef.collection("members").doc(uid).set({
+            latestMessage: { text: trimmed, createdAt: now, expiresAt },
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true })
+        ]);
       }
 
-      document.getElementById("fallbackMapContainer").classList.add("hidden");
-      const containerEl = document.getElementById("naverMapContainer");
+      window.handleMapMessageSubmit = function(e) {
+        e.preventDefault();
+        const input = document.getElementById("mapMessageInput");
+        if (!input.value.trim()) return;
+        postMessage(input.value);
+        input.value = "";
+        focusOnMe();
+      };
 
-      state.naverMap = new naver.maps.Map(containerEl, {
-        center: new naver.maps.LatLng(centerLat, centerLng),
-        zoom: 16,
-        zoomControl: false,
-        mapDataControl: false
-      });
+      window.handleDrawerMessageSubmit = function(e) {
+        e.preventDefault();
+        const input = document.getElementById("drawerMessageInput");
+        if (!input.value.trim()) return;
+        postMessage(input.value);
+        input.value = "";
+      };
 
-      requestAnimationFrame(() => triggerMapResizeRefresh());
-      setTimeout(() => triggerMapResizeRefresh(), 120);
-      setTimeout(() => triggerMapResizeRefresh(), 450);
+      window.sendQuickMessage = function(phrase) {
+        postMessage(phrase);
+        focusOnMe();
+      };
 
-      renderAllMapPinsAndBubbles();
-    }
+      window.openChatDrawer = function() {
+        state.isChatOpen = true;
+        state.unreadCount = 0;
+        updateUnreadBadge();
+        document.getElementById("chatDrawer").classList.remove("hidden");
+        renderChatHistory();
+      };
 
-    function buildMemberAvatarInnerHtml(member) {
-      if (member.customFaceDataUrl) {
-        return `<img src="${member.customFaceDataUrl}" alt="${escapeHtml(member.name)}" class="w-full h-full object-cover rounded-full" />`;
+      window.closeChatDrawer = function() {
+        state.isChatOpen = false;
+        document.getElementById("chatDrawer").classList.add("hidden");
+      };
+
+      function updateUnreadBadge() {
+        const badge = document.getElementById("unreadBadge");
+        if (state.unreadCount > 0) {
+          badge.textContent = state.unreadCount;
+          badge.classList.remove("hidden");
+        } else {
+          badge.classList.add("hidden");
+        }
       }
-      return `<span>${member.emoji || "👤"}</span>`;
-    }
 
-    function buildMemberPinHtml(member, activeMsg, currentTime) {
-      const isMe = state.userProfile && member.uid === state.userProfile.uid;
-      let bubbleHtml = "";
+      function renderChatHistory() {
+        const listEl = document.getElementById("chatHistoryList");
+        const countBadge = document.getElementById("totalMsgCountBadge");
+        const currentTime = Date.now();
 
-      if (activeMsg) {
-        const totalLife = Math.max(1000, activeMsg.expiresAt - activeMsg.createdAt);
-        const remainingMs = Math.max(0, activeMsg.expiresAt - currentTime);
-        const remainingSec = Math.ceil(remainingMs / 1000);
-        const progressPct = Math.max(0, Math.min(100, (remainingMs / totalLife) * 100));
+        countBadge.textContent = `${state.messages.length}건`;
 
-        const bubbleBg = isMe ? "bg-blue-600 text-white speech-tail-me" : "bg-white text-slate-900 border border-slate-200";
-        const timerColor = isMe ? "text-blue-100" : "text-rose-500";
-        const barBg = isMe ? "bg-blue-400" : "bg-slate-100";
-        const barFill = isMe ? "bg-white" : "bg-blue-600";
-
-        bubbleHtml = `
-          <div class="bubble-enter speech-tail ${bubbleBg} absolute bottom-[72px] left-1/2 -translate-x-1/2 w-max max-w-[210px] px-3.5 py-2.5 rounded-2xl shadow-xl pointer-events-auto">
-            <p class="text-xs font-semibold leading-snug break-words">${escapeHtml(activeMsg.text)}</p>
-            <div class="flex items-center justify-between gap-2 mt-1.5">
-              <div class="flex-1 h-1 ${barBg} rounded-full overflow-hidden">
-                <div class="h-full ${barFill}" style="width: ${progressPct}%"></div>
-              </div>
-              <span class="text-[10px] font-bold ${timerColor} tabular-nums">${remainingSec}초</span>
-            </div>
+        const headerBanner = `
+          <div class="flex justify-center my-1">
+            <span class="px-3 py-1 rounded-full bg-slate-200/80 text-slate-600 text-[11px] font-medium">
+              그룹 입장 이후 전체 대화 기록 (시간순)
+            </span>
           </div>
         `;
-      }
 
-      const accText = member.accuracy ? ` (±${member.accuracy}m)` : "";
+        const rows = state.messages.map(msg => {
+          const isMe = state.userProfile && msg.senderId === state.userProfile.uid;
+          const isLive = msg.expiresAt > currentTime;
+          const timeText = formatClockTime(msg.createdAt);
 
-      return `
-        <div class="relative flex flex-col items-center">
-          ${bubbleHtml}
-          <div class="relative flex flex-col items-center">
-            ${isMe ? `<div class="gps-ring absolute w-14 h-14 rounded-full bg-blue-500/30"></div>` : ""}
-            <div class="relative w-13 h-13 w-[52px] h-[52px] rounded-full bg-white shadow-lg flex items-center justify-center text-2xl border-[3px] overflow-visible" style="border-color: ${member.color || "#2563eb"}">
-              <div class="w-full h-full rounded-full overflow-hidden flex items-center justify-center">
-                ${buildMemberAvatarInnerHtml(member)}
+          const statusBadge = isLive
+            ? `<span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">🟢 지도 표시 중</span>`
+            : `<span class="text-[10px] text-slate-400">지도에서 사라짐</span>`;
+
+          if (isMe) {
+            return `
+              <div class="flex flex-col items-end">
+                <div class="flex items-center gap-1.5 mb-1">
+                  ${statusBadge}
+                  <span class="text-[11px] font-semibold text-slate-600">${escapeHtml(msg.senderName)}</span>
+                </div>
+                <div class="flex items-end gap-1.5 max-w-[82%]">
+                  <span class="text-[10px] text-slate-400 shrink-0">${timeText}</span>
+                  <div class="bg-blue-600 text-white px-3.5 py-2.5 rounded-2xl rounded-tr-xs text-sm shadow-2xs leading-relaxed">
+                    ${escapeHtml(msg.text)}
+                  </div>
+                </div>
               </div>
-              <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white"></span>
-            </div>
-            <div class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/85 text-white text-[11px] font-bold shadow whitespace-nowrap">
-              ${escapeHtml(member.name)}<span class="text-[9px] text-slate-300 font-normal">${accText}</span>
-            </div>
-          </div>
-        </div>
-      `;
-    }
+            `;
+          }
 
-    function renderAllMapPinsAndBubbles() {
-      const currentTime = Date.now();
+          const avatarInner = msg.senderFaceUrl
+            ? `<img src="${msg.senderFaceUrl}" class="w-full h-full object-cover rounded-full" />`
+            : `<span>${msg.senderEmoji || "👤"}</span>`;
 
-      if (state.useFallbackMap) {
-        const layer = document.getElementById("fallbackPinsLayer");
-        if (!layer) return;
-        layer.innerHTML = state.members.map(m => {
-          const activeMsg = getLatestActiveBubble(m.uid, currentTime);
           return `
-            <div class="absolute -translate-x-1/2 -translate-y-1/2" style="left: ${m.fx || 50}%; top: ${m.fy || 52}%;">
-              ${buildMemberPinHtml(m, activeMsg, currentTime)}
+            <div class="flex items-start gap-2.5">
+              <div class="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-lg shrink-0 shadow-2xs overflow-hidden">
+                ${avatarInner}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 mb-1">
+                  <span class="text-xs font-bold text-slate-800">${escapeHtml(msg.senderName)}</span>
+                  ${statusBadge}
+                </div>
+                <div class="flex items-end gap-1.5 max-w-[88%]">
+                  <div class="bg-white text-slate-800 border border-slate-200/80 px-3.5 py-2.5 rounded-2xl rounded-tl-xs text-sm shadow-2xs leading-relaxed">
+                    ${escapeHtml(msg.text)}
+                  </div>
+                  <span class="text-[10px] text-slate-400 shrink-0">${timeText}</span>
+                </div>
+              </div>
             </div>
           `;
         }).join("");
-        return;
+
+        listEl.innerHTML = headerBanner + rows;
+        listEl.scrollTop = listEl.scrollHeight;
       }
 
-      if (!state.naverMap || !window.naver || !window.naver.maps) return;
+      // ---------------------------------------------------------------------
+      // 상단 구성원 빠른 이동 바 & 초대 모달 & 그룹 탈퇴(나가기) 처리
+      // ---------------------------------------------------------------------
+      function updateGroupHeaderUI() {
+        const count = state.members.length;
+        document.getElementById("memberCountBadge").textContent = `${count}명`;
 
-      const activeUids = new Set(state.members.map(m => m.uid));
-
-      Object.keys(state.naverMarkers).forEach(uid => {
-        if (!activeUids.has(uid)) {
-          state.naverMarkers[uid].setMap(null);
-          delete state.naverMarkers[uid];
-        }
-      });
-
-      state.members.forEach(m => {
-        const activeMsg = getLatestActiveBubble(m.uid, currentTime);
-        const pos = new naver.maps.LatLng(m.lat, m.lng);
-        const htmlContent = buildMemberPinHtml(m, activeMsg, currentTime);
-
-        if (!state.naverMarkers[m.uid]) {
-          state.naverMarkers[m.uid] = new naver.maps.Marker({
-            position: pos,
-            map: state.naverMap,
-            icon: {
-              content: htmlContent,
-              anchor: new naver.maps.Point(30, 36)
-            }
-          });
+        const subtext = document.getElementById("groupStatusSubtext");
+        if (count >= 2) {
+          subtext.textContent = "2명 이상 연결됨 • 나가기 시에만 이 그룹 위치 공유 중단";
         } else {
-          state.naverMarkers[m.uid].setPosition(pos);
-          state.naverMarkers[m.uid].setIcon({
-            content: htmlContent,
-            anchor: new naver.maps.Point(30, 36)
-          });
+          subtext.textContent = "구성원 합류 대기 중 • 상단 '초대' 버튼으로 코드 공유";
         }
-      });
-    }
 
-    function getLatestActiveBubble(senderId, currentTime) {
-      const valid = state.messages.filter(msg => msg.senderId === senderId && msg.expiresAt > currentTime);
-      return valid.length > 0 ? valid[valid.length - 1] : null;
-    }
+        const bar = document.getElementById("memberQuickBar");
+        bar.innerHTML = state.members.map(m => {
+          const miniAvatar = m.customFaceDataUrl
+            ? `<img src="${m.customFaceDataUrl}" class="w-4 h-4 rounded-full object-cover" />`
+            : `<span class="text-sm">${m.emoji}</span>`;
+          return `
+            <button type="button" onclick="focusOnMember('${m.uid}')"
+              class="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200/80 transition">
+              ${miniAvatar}
+              <span class="text-xs font-semibold text-slate-700">${escapeHtml(m.name)}</span>
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            </button>
+          `;
+        }).join("");
+      }
 
-    setInterval(() => {
-      if (!state.activeGroupCode) return;
-      renderAllMapPinsAndBubbles();
-      if (state.isChatOpen) renderChatHistory();
-    }, 1000);
+      window.focusOnMember = function(uid) {
+        const target = state.members.find(m => m.uid === uid);
+        if (!target) return;
 
-    // ---------------------------------------------------------------------
-    // 메시지 전송 & '메시지 확인' 전체 채팅 내역 창
-    // ---------------------------------------------------------------------
-    async function postMessage(text) {
-      const trimmed = text.trim();
-      if (!trimmed || !state.userProfile || !state.activeGroupCode) return;
-
-      const now = Date.now();
-      const expiresAt = now + 60000;
-      const msgPayload = {
-        senderId: state.userProfile.uid,
-        senderName: state.userProfile.name,
-        senderEmoji: state.userProfile.emoji,
-        senderFaceUrl: state.userProfile.customFaceDataUrl || "",
-        text: trimmed,
-        createdAt: now,
-        expiresAt
+        if (state.naverMap && window.naver && window.naver.maps) {
+          state.naverMap.panTo(new naver.maps.LatLng(target.lat, target.lng));
+        }
+        showToast(`${target.name}님의 위치로 이동했습니다.`);
       };
 
-      if (state.useFallbackMap) {
-        state.messages.push({ id: "local_" + now, ...msgPayload });
-        renderAllMapPinsAndBubbles();
-        if (state.isChatOpen) renderChatHistory();
-        return;
-      }
+      window.focusOnMe = function() {
+        if (!state.userProfile) return;
+        window.focusOnMember(state.userProfile.uid);
+      };
 
-      const uid = state.userProfile.uid;
-      const groupCode = state.activeGroupCode;
-      await Promise.all([
-        addDoc(collection(fbDb, "groups", groupCode, "messages"), msgPayload),
-        setDoc(doc(fbDb, "groups", groupCode, "members", uid), {
-          latestMessage: { text: trimmed, createdAt: now, expiresAt },
-          updatedAt: serverTimestamp()
-        }, { merge: true })
-      ]);
-    }
+      window.openInviteModal = function() {
+        const code = state.activeGroupCode;
+        const baseUrl = window.location.origin + window.location.pathname;
+        const inviteUrl = `${baseUrl}?invite=${encodeURIComponent(code)}`;
 
-    window.handleMapMessageSubmit = function(e) {
-      e.preventDefault();
-      const input = document.getElementById("mapMessageInput");
-      if (!input.value.trim()) return;
-      postMessage(input.value);
-      input.value = "";
-      focusOnMe();
-    };
+        document.getElementById("modalInviteCodeText").textContent = code;
+        document.getElementById("modalInviteLinkInput").value = inviteUrl;
+        document.getElementById("inviteModal").classList.remove("hidden");
+      };
 
-    window.handleDrawerMessageSubmit = function(e) {
-      e.preventDefault();
-      const input = document.getElementById("drawerMessageInput");
-      if (!input.value.trim()) return;
-      postMessage(input.value);
-      input.value = "";
-    };
+      window.closeInviteModal = function() {
+        document.getElementById("inviteModal").classList.add("hidden");
+      };
 
-    window.sendQuickMessage = function(phrase) {
-      postMessage(phrase);
-      focusOnMe();
-    };
+      window.copyInviteCode = function() {
+        copyTextToClipboard(state.activeGroupCode, "초대 코드가 복사되었습니다!");
+      };
 
-    window.openChatDrawer = function() {
-      state.isChatOpen = true;
-      state.unreadCount = 0;
-      updateUnreadBadge();
-      document.getElementById("chatDrawer").classList.remove("hidden");
-      renderChatHistory();
-    };
+      window.copyInviteLink = function() {
+        const url = document.getElementById("modalInviteLinkInput").value;
+        copyTextToClipboard(url, "초대 링크가 복사되었습니다!");
+      };
 
-    window.closeChatDrawer = function() {
-      state.isChatOpen = false;
-      document.getElementById("chatDrawer").classList.add("hidden");
-    };
-
-    function updateUnreadBadge() {
-      const badge = document.getElementById("unreadBadge");
-      if (state.unreadCount > 0) {
-        badge.textContent = state.unreadCount;
-        badge.classList.remove("hidden");
-      } else {
-        badge.classList.add("hidden");
-      }
-    }
-
-    function renderChatHistory() {
-      const listEl = document.getElementById("chatHistoryList");
-      const countBadge = document.getElementById("totalMsgCountBadge");
-      const currentTime = Date.now();
-
-      countBadge.textContent = `${state.messages.length}건`;
-
-      const headerBanner = `
-        <div class="flex justify-center my-1">
-          <span class="px-3 py-1 rounded-full bg-slate-200/80 text-slate-600 text-[11px] font-medium">
-            그룹 입장 이후 전체 대화 기록 (시간순)
-          </span>
-        </div>
-      `;
-
-      const rows = state.messages.map(msg => {
-        const isMe = state.userProfile && msg.senderId === state.userProfile.uid;
-        const isLive = msg.expiresAt > currentTime;
-        const timeText = formatClockTime(msg.createdAt);
-
-        const statusBadge = isLive
-          ? `<span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">🟢 지도 표시 중</span>`
-          : `<span class="text-[10px] text-slate-400">지도에서 사라짐</span>`;
-
-        if (isMe) {
-          return `
-            <div class="flex flex-col items-end">
-              <div class="flex items-center gap-1.5 mb-1">
-                ${statusBadge}
-                <span class="text-[11px] font-semibold text-slate-600">${escapeHtml(msg.senderName)}</span>
-              </div>
-              <div class="flex items-end gap-1.5 max-w-[82%]">
-                <span class="text-[10px] text-slate-400 shrink-0">${timeText}</span>
-                <div class="bg-blue-600 text-white px-3.5 py-2.5 rounded-2xl rounded-tr-xs text-sm shadow-2xs leading-relaxed">
-                  ${escapeHtml(msg.text)}
-                </div>
-              </div>
-            </div>
-          `;
+      window.shareInviteNative = function() {
+        const code = state.activeGroupCode;
+        const url = document.getElementById("modalInviteLinkInput").value;
+        if (navigator.share) {
+          navigator.share({
+            title: "우리어디야 그룹 초대",
+            text: `우리어디야 실시간 위치 & 말풍선 그룹(코드: ${code})에 참여하세요!`,
+            url
+          }).catch(() => {});
+        } else {
+          copyInviteLink();
         }
+      };
 
-        const avatarInner = msg.senderFaceUrl
-          ? `<img src="${msg.senderFaceUrl}" class="w-full h-full object-cover rounded-full" />`
-          : `<span>${msg.senderEmoji || "👤"}</span>`;
-
-        return `
-          <div class="flex items-start gap-2.5">
-            <div class="w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-lg shrink-0 shadow-2xs overflow-hidden">
-              ${avatarInner}
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-1.5 mb-1">
-                <span class="text-xs font-bold text-slate-800">${escapeHtml(msg.senderName)}</span>
-                ${statusBadge}
-              </div>
-              <div class="flex items-end gap-1.5 max-w-[88%]">
-                <div class="bg-white text-slate-800 border border-slate-200/80 px-3.5 py-2.5 rounded-2xl rounded-tl-xs text-sm shadow-2xs leading-relaxed">
-                  ${escapeHtml(msg.text)}
-                </div>
-                <span class="text-[10px] text-slate-400 shrink-0">${timeText}</span>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join("");
-
-      listEl.innerHTML = headerBanner + rows;
-      listEl.scrollTop = listEl.scrollHeight;
-    }
-
-    // ---------------------------------------------------------------------
-    // 상단 구성원 빠른 이동 바 & 초대 모달 & 그룹 탈퇴(나가기) 처리
-    // ---------------------------------------------------------------------
-    function updateGroupHeaderUI() {
-      const count = state.members.length;
-      document.getElementById("memberCountBadge").textContent = `${count}명`;
-
-      const subtext = document.getElementById("groupStatusSubtext");
-      if (count >= 2) {
-        subtext.textContent = "2명 이상 연결됨 • 나가기 시에만 이 그룹 위치 공유 중단";
-      } else {
-        subtext.textContent = "구성원 합류 대기 중 • 상단 '초대' 버튼으로 코드 공유";
-      }
-
-      const bar = document.getElementById("memberQuickBar");
-      bar.innerHTML = state.members.map(m => {
-        const miniAvatar = m.customFaceDataUrl
-          ? `<img src="${m.customFaceDataUrl}" class="w-4 h-4 rounded-full object-cover" />`
-          : `<span class="text-sm">${m.emoji}</span>`;
-        return `
-          <button type="button" onclick="focusOnMember('${m.uid}')"
-            class="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200/80 transition">
-            ${miniAvatar}
-            <span class="text-xs font-semibold text-slate-700">${escapeHtml(m.name)}</span>
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-          </button>
-        `;
-      }).join("");
-    }
-
-    window.focusOnMember = function(uid) {
-      const target = state.members.find(m => m.uid === uid);
-      if (!target) return;
-
-      if (state.naverMap && window.naver && window.naver.maps) {
-        state.naverMap.panTo(new naver.maps.LatLng(target.lat, target.lng));
-      }
-      showToast(`${target.name}님의 위치로 이동했습니다.`);
-    };
-
-    window.focusOnMe = function() {
-      if (!state.userProfile) return;
-      window.focusOnMember(state.userProfile.uid);
-    };
-
-    window.openInviteModal = function() {
-      const code = state.activeGroupCode;
-      const baseUrl = window.location.origin + window.location.pathname;
-      const inviteUrl = `${baseUrl}?invite=${encodeURIComponent(code)}`;
-
-      document.getElementById("modalInviteCodeText").textContent = code;
-      document.getElementById("modalInviteLinkInput").value = inviteUrl;
-      document.getElementById("inviteModal").classList.remove("hidden");
-    };
-
-    window.closeInviteModal = function() {
-      document.getElementById("inviteModal").classList.add("hidden");
-    };
-
-    window.copyInviteCode = function() {
-      copyTextToClipboard(state.activeGroupCode, "초대 코드가 복사되었습니다!");
-    };
-
-    window.copyInviteLink = function() {
-      const url = document.getElementById("modalInviteLinkInput").value;
-      copyTextToClipboard(url, "초대 링크가 복사되었습니다!");
-    };
-
-    window.shareInviteNative = function() {
-      const code = state.activeGroupCode;
-      const url = document.getElementById("modalInviteLinkInput").value;
-      if (navigator.share) {
-        navigator.share({
-          title: "우리어디야 그룹 초대",
-          text: `우리어디야 실시간 위치 & 말풍선 그룹(코드: ${code})에 참여하세요!`,
-          url
-        }).catch(() => {});
-      } else {
-        copyInviteLink();
-      }
-    };
-
-    function copyTextToClipboard(text, successMsg) {
-      if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(text).then(() => showToast(successMsg));
-      } else {
-        const temp = document.createElement("textarea");
-        temp.value = text;
-        document.body.appendChild(temp);
-        temp.select();
-        document.execCommand("copy");
-        document.body.removeChild(temp);
-        showToast(successMsg);
-      }
-    }
-
-    // 그룹 나가기 (해당 그룹 탈퇴 시에만 위치 공유 중단)
-    window.openLeaveConfirmModal = function() {
-      const g = state.joinedGroups.find(item => item.code === state.activeGroupCode);
-      document.getElementById("leaveModalTitle").textContent = `'${g ? g.name : state.activeGroupCode}'에서 나가시겠습니까?`;
-      document.getElementById("leaveConfirmModal").classList.remove("hidden");
-    };
-
-    window.closeLeaveConfirmModal = function() {
-      document.getElementById("leaveConfirmModal").classList.add("hidden");
-    };
-
-    window.confirmLeaveGroup = async function() {
-      closeLeaveConfirmModal();
-      const leavingCode = state.activeGroupCode;
-      const uid = state.userProfile.uid;
-
-      stopActiveGroupSubscriptions();
-      state.joinedGroups = state.joinedGroups.filter(g => g.code !== leavingCode);
-      saveJoinedGroups();
-
-      if (!state.useFallbackMap) {
-        try {
-          await deleteDoc(doc(fbDb, "groups", leavingCode, "members", uid));
-          await deleteDoc(doc(fbDb, "userGroups", uid, "groups", leavingCode));
-        } catch (err) {
-          console.error("그룹 탈퇴 오류:", err);
+      function copyTextToClipboard(text, successMsg) {
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMsg));
+        } else {
+          const temp = document.createElement("textarea");
+          temp.value = text;
+          document.body.appendChild(temp);
+          temp.select();
+          document.execCommand("copy");
+          document.body.removeChild(temp);
+          showToast(successMsg);
         }
       }
 
-      // 다른 참여 그룹이 남아 있으면 그 그룹으로 전환, 없으면 메인 허브로 이동
-      if (state.joinedGroups.length > 0) {
-        showToast("해당 그룹에서 나가 위치 공유를 종료했습니다.");
-        await enterSpecificGroupMap(state.joinedGroups[0].code);
-      } else {
+      window.openLeaveConfirmModal = function() {
+        const g = state.joinedGroups.find(item => item.code === state.activeGroupCode);
+        document.getElementById("leaveModalTitle").textContent = `'${g ? g.name : state.activeGroupCode}'에서 나가시겠습니까?`;
+        document.getElementById("leaveConfirmModal").classList.remove("hidden");
+      };
+
+      window.closeLeaveConfirmModal = function() {
+        document.getElementById("leaveConfirmModal").classList.add("hidden");
+      };
+
+      window.confirmLeaveGroup = async function() {
+        closeLeaveConfirmModal();
+        const leavingCode = state.activeGroupCode;
+        const uid = state.userProfile.uid;
+
+        stopActiveGroupSubscriptions();
+        state.joinedGroups = state.joinedGroups.filter(g => g.code !== leavingCode);
+        saveJoinedGroups();
+
+        if (!state.useFallbackMap) {
+          try {
+            await fbDb.collection("groups").doc(leavingCode).collection("members").doc(uid).delete();
+            await fbDb.collection("userGroups").doc(uid).collection("groups").doc(leavingCode).delete();
+          } catch (err) {
+            console.error("그룹 탈퇴 오류:", err);
+          }
+        }
+
+        if (state.joinedGroups.length > 0) {
+          showToast("해당 그룹에서 나가 위치 공유를 종료했습니다.");
+          await enterSpecificGroupMap(state.joinedGroups[0].code);
+        } else {
+          showMainGroupHubScreen();
+          showToast("그룹에서 나갔습니다. 새 그룹을 만들거나 가입할 수 있습니다.");
+        }
+      };
+
+      window.acknowledgeGroupDissolved = function() {
+        document.getElementById("groupDissolvedModal").classList.add("hidden");
         showMainGroupHubScreen();
-        showToast("그룹에서 나갔습니다. 새 그룹을 만들거나 가입할 수 있습니다.");
+      };
+
+      function stopActiveGroupSubscriptions() {
+        if (state.unsubGroupMeta) { state.unsubGroupMeta(); state.unsubGroupMeta = null; }
+        if (state.unsubMembers) { state.unsubMembers(); state.unsubMembers = null; }
+        if (state.unsubMessages) { state.unsubMessages(); state.unsubMessages = null; }
+        Object.values(state.naverMarkers).forEach(marker => marker.setMap(null));
+        state.naverMarkers = {};
       }
-    };
 
-    window.acknowledgeGroupDissolved = function() {
-      document.getElementById("groupDissolvedModal").classList.add("hidden");
-      showMainGroupHubScreen();
-    };
+      // ---------------------------------------------------------------------
+      // 공통 유틸리티 & 초기화
+      // ---------------------------------------------------------------------
+      let toastTimeout = null;
+      function showToast(msg) {
+        const el = document.getElementById("toastBanner");
+        el.textContent = msg;
+        el.classList.remove("hidden");
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => el.classList.add("hidden"), 3000);
+      }
 
-    function stopActiveGroupSubscriptions() {
-      if (state.unsubGroupMeta) { state.unsubGroupMeta(); state.unsubGroupMeta = null; }
-      if (state.unsubMembers) { state.unsubMembers(); state.unsubMembers = null; }
-      if (state.unsubMessages) { state.unsubMessages(); state.unsubMessages = null; }
-      Object.values(state.naverMarkers).forEach(marker => marker.setMap(null));
-      state.naverMarkers = {};
-    }
+      function formatClockTime(ts) {
+        const d = new Date(ts);
+        const h = d.getHours();
+        const m = String(d.getMinutes()).padStart(2, "0");
+        const ampm = h >= 12 ? "오후" : "오전";
+        return `${ampm} ${h % 12 || 12}:${m}`;
+      }
 
-    // ---------------------------------------------------------------------
-    // 공통 유틸리티 & 초기화
-    // ---------------------------------------------------------------------
-    let toastTimeout = null;
-    function showToast(msg) {
-      const el = document.getElementById("toastBanner");
-      el.textContent = msg;
-      el.classList.remove("hidden");
-      clearTimeout(toastTimeout);
-      toastTimeout = setTimeout(() => el.classList.add("hidden"), 3000);
-    }
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, ch => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[ch]));
+      }
 
-    function formatClockTime(ts) {
-      const d = new Date(ts);
-      const h = d.getHours();
-      const m = String(d.getMinutes()).padStart(2, "0");
-      const ampm = h >= 12 ? "오후" : "오전";
-      return `${ampm} ${h % 12 || 12}:${m}`;
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, ch => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-      }[ch]));
-    }
-
-    (function bootstrapApp() {
       renderProfileSetupAvatarUI();
       const params = new URLSearchParams(window.location.search);
       const inviteParam = params.get("invite");
