@@ -82,14 +82,12 @@
 
           if (sCtx) {
             sCtx.clearRect(0, 0, 512, 512);
-            // 아이콘 바로 위에 굵고 큰 '우리어디야' 텍스트 그리기
             sCtx.fillStyle = "#1E3A8A";
             sCtx.font = "900 54px 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif";
             sCtx.textAlign = "center";
             sCtx.textBaseline = "middle";
             sCtx.fillText("우리어디야", 256, 72);
 
-            // 정중앙에 앱 아이콘 축소 배치 (256, 286 중심)
             const iconSize = 248;
             const iconX = (512 - iconSize) / 2;
             const iconY = 148;
@@ -150,7 +148,6 @@
       user-select: text;
     }
 
-    /* 스플래시 인트로 애니메이션 시퀀스 */
     @keyframes pinDropIn {
       0% { opacity: 0; transform: translate(-50%, -40%) scale(0.4); }
       70% { opacity: 1; transform: translate(-50%, -53%) scale(1.08); }
@@ -179,7 +176,6 @@
     .splash-dot-2 { animation: splashDotBounce 1.2s infinite ease-in-out 0.2s; }
     .splash-dot-3 { animation: splashDotBounce 1.2s infinite ease-in-out 0.4s; }
 
-    /* 지도 위 1분 말풍선 & GPS 펄스 애니메이션 */
     @keyframes bubblePop {
       0% { opacity: 0; transform: translate(-50%, 8px) scale(0.86); }
       70% { opacity: 1; transform: translate(-50%, -2px) scale(1.03); }
@@ -222,15 +218,10 @@
 </head>
 <body class="bg-slate-900 min-h-screen flex items-center justify-center p-0 sm:p-4">
 
-  <!-- 앱 전체 컨테이너 -->
   <div id="appShell" class="relative w-full max-w-[430px] h-[100dvh] sm:h-[860px] bg-slate-100 sm:rounded-[38px] sm:border-[8px] sm:border-slate-800 shadow-2xl overflow-hidden flex flex-col">
 
-    <!-- =====================================================================
-         [0단계] 애니메이션 스플래시 인트로 화면 (#splashOverlay, z-index 99999)
-         OS 시스템 스플래시(#EFF6FF)와 자연스럽게 이어지며 가족 지도 & 말풍선 대화를 재생
-         ===================================================================== -->
+    <!-- [0단계] 애니메이션 스플래시 인트로 화면 -->
     <div id="splashOverlay" style="z-index: 99999;" class="absolute inset-0 bg-[#EFF6FF] flex flex-col justify-between transition-opacity duration-500">
-      <!-- 상단 앱 타이틀 배지 & 건너뛰기 버튼 -->
       <div class="pt-9 px-5 relative z-10">
         <div class="flex items-center justify-between">
           <span class="w-16"></span>
@@ -255,17 +246,12 @@
         </div>
       </div>
 
-      <!-- 중앙: 심플 파스텔 동네 벡터 지도 + 아빠·엄마·아들·딸 프로필 & 연속 말풍선 애니메이션 -->
       <div class="relative flex-1 mx-4 my-4 rounded-3xl overflow-hidden bg-[#f1f5f9] border-2 border-white shadow-xl">
-        <!-- 벡터 동네 지도 배경 (공원, 강, 도로, 집 아이콘) -->
         <svg class="w-full h-full" viewBox="0 0 400 480" preserveAspectRatio="xMidYMid slice">
           <rect width="400" height="480" fill="#f1f5f9" />
-          <!-- 공원 녹지 -->
           <path d="M 24 44 Q 115 24 162 82 T 148 168 Q 72 180 24 44 Z" fill="#dcfce7" stroke="#bbf7d0" stroke-width="2" />
           <path d="M 260 295 Q 345 280 375 340 T 340 430 Q 270 420 260 295 Z" fill="#dcfce7" stroke="#bbf7d0" stroke-width="2" />
-          <!-- 하천 -->
           <path d="M -10 355 Q 140 330 240 375 T 415 345" fill="none" stroke="#bae6fd" stroke-width="24" stroke-linecap="round" />
-          <!-- 동네 도로망 -->
           <g stroke="#ffffff" stroke-width="14" stroke-linecap="round">
             <line x1="200" y1="0" x2="200" y2="480" />
             <line x1="0" y1="220" x2="400" y2="220" />
@@ -273,70 +259,55 @@
             <line x1="312" y1="0" x2="312" y2="480" />
             <line x1="0" y1="115" x2="400" y2="115" />
           </g>
-          <!-- 도로 중앙 점선 -->
           <g stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="6 6">
             <line x1="200" y1="0" x2="200" y2="480" />
             <line x1="0" y1="220" x2="400" y2="220" />
           </g>
-          <!-- 우리집 위치 표시 -->
           <circle cx="305" cy="378" r="18" fill="#fef3c7" stroke="#f59e0b" stroke-width="2" />
           <text x="305" y="384" font-size="16" text-anchor="middle">🏡</text>
         </svg>
 
-        <!-- 1) 아빠 프로필 핀 + 말풍선 -->
         <div class="splash-pin-1 absolute" style="left: 26%; top: 30%;">
           <div class="relative flex flex-col items-center">
             <div class="splash-msg-1 speech-tail speech-tail-me absolute bottom-[62px] left-1/2 -translate-x-1/2 w-max max-w-[175px] px-3 py-2 rounded-2xl bg-blue-600 text-white text-[11px] font-bold shadow-lg">
               지금 퇴근 중! 다들 어디야?
             </div>
-            <div class="w-12 h-12 rounded-full bg-white border-[3px] border-blue-600 shadow-lg flex items-center justify-center text-2xl">
-              👨
-            </div>
+            <div class="w-12 h-12 rounded-full bg-white border-[3px] border-blue-600 shadow-lg flex items-center justify-center text-2xl">👨</div>
             <span class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/85 text-white text-[10px] font-bold">아빠</span>
           </div>
         </div>
 
-        <!-- 2) 엄마 프로필 핀 + 말풍선 -->
         <div class="splash-pin-2 absolute" style="left: 73%; top: 38%;">
           <div class="relative flex flex-col items-center">
             <div class="splash-msg-2 speech-tail absolute bottom-[62px] left-1/2 -translate-x-1/2 w-max max-w-[175px] px-3 py-2 rounded-2xl bg-white text-slate-900 border border-slate-200 text-[11px] font-bold shadow-lg">
               마트 들렀다 집 가는 길~
             </div>
-            <div class="w-12 h-12 rounded-full bg-white border-[3px] border-rose-500 shadow-lg flex items-center justify-center text-2xl">
-              👩
-            </div>
+            <div class="w-12 h-12 rounded-full bg-white border-[3px] border-rose-500 shadow-lg flex items-center justify-center text-2xl">👩</div>
             <span class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/85 text-white text-[10px] font-bold">엄마</span>
           </div>
         </div>
 
-        <!-- 3) 아들 프로필 핀 + 말풍선 -->
         <div class="splash-pin-3 absolute" style="left: 27%; top: 68%;">
           <div class="relative flex flex-col items-center">
             <div class="splash-msg-3 speech-tail absolute bottom-[62px] left-1/2 -translate-x-1/2 w-max max-w-[175px] px-3 py-2 rounded-2xl bg-white text-slate-900 border border-slate-200 text-[11px] font-bold shadow-lg">
               학원 끝나고 출발했어요!
             </div>
-            <div class="w-12 h-12 rounded-full bg-white border-[3px] border-sky-500 shadow-lg flex items-center justify-center text-2xl">
-              👦
-            </div>
+            <div class="w-12 h-12 rounded-full bg-white border-[3px] border-sky-500 shadow-lg flex items-center justify-center text-2xl">👦</div>
             <span class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/85 text-white text-[10px] font-bold">아들</span>
           </div>
         </div>
 
-        <!-- 4) 딸 프로필 핀 + 말풍선 -->
         <div class="splash-pin-4 absolute" style="left: 74%; top: 76%;">
           <div class="relative flex flex-col items-center">
             <div class="splash-msg-4 speech-tail absolute bottom-[62px] left-1/2 -translate-x-1/2 w-max max-w-[175px] px-3 py-2 rounded-2xl bg-white text-slate-900 border border-slate-200 text-[11px] font-bold shadow-lg">
               집 도착! 얼른 오세요 ❤️
             </div>
-            <div class="w-12 h-12 rounded-full bg-white border-[3px] border-pink-500 shadow-lg flex items-center justify-center text-2xl">
-              👧
-            </div>
+            <div class="w-12 h-12 rounded-full bg-white border-[3px] border-pink-500 shadow-lg flex items-center justify-center text-2xl">👧</div>
             <span class="mt-1 px-2 py-0.5 rounded-full bg-slate-900/85 text-white text-[10px] font-bold">딸</span>
           </div>
         </div>
       </div>
 
-      <!-- 하단 로딩 인디케이터 -->
       <div class="pb-9 pt-2 flex flex-col items-center justify-center gap-2">
         <div class="flex items-center gap-1.5">
           <span class="splash-dot-1 w-2 h-2 rounded-full bg-blue-600"></span>
@@ -347,16 +318,12 @@
       </div>
     </div>
 
-    <!-- 숨겨진 갤러리 이미지 파일 선택기 -->
     <input id="galleryPhotoInput" type="file" accept="image/*" class="hidden" onchange="handleGalleryFileSelected(event)" />
 
-    <!-- =====================================================================
-         [1단계 화면] 최초 SMS 인증 및 내 프로필 설정 화면 (갤러리 얼굴 크롭 + 6종 아이콘)
-         ===================================================================== -->
+    <!-- [1단계 화면] 최초 SMS 인증 및 내 프로필 설정 화면 -->
     <section id="authScreen" class="absolute inset-0 z-50 bg-white flex flex-col overflow-y-auto overflow-x-hidden">
       <div class="p-4 sm:p-6 pt-6 sm:pt-8 pb-8 flex-1 flex flex-col justify-between">
         <div>
-          <!-- 상단 배지 -->
           <div class="flex items-center justify-between gap-2 mb-4">
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-600 text-xs font-bold border border-blue-100">
               <span>📍</span> 우리어디야
@@ -374,16 +341,13 @@
             얼굴 사진이나 아이콘을 설정하고 여러 그룹에 동시에 참여해 보세요.
           </p>
 
-          <!-- 프로필 & 인증 입력 폼 -->
           <div class="mt-5 space-y-4">
-            <!-- 1. 내 이름 -->
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1.5">1. 내 이름 (지도 및 채팅 표시명)</label>
               <input id="regName" type="text" maxlength="12" placeholder="예: 엄마, 아빠, 민수"
                 class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none transition" />
             </div>
 
-            <!-- 2. 내 프로필 설정 (갤러리 원형 얼굴 크롭 OR 6종 기본 아이콘) -->
             <div>
               <div class="flex items-center justify-between mb-1.5">
                 <label class="block text-xs font-bold text-slate-700">2. 지도 프로필 선택 (얼굴 사진 / 아이콘)</label>
@@ -394,7 +358,6 @@
                 </button>
               </div>
 
-              <!-- 갤러리 원형 얼굴 사진이 등록된 경우 미리보기 카드 -->
               <div id="customFacePreviewCard" class="hidden mb-2.5 p-3 rounded-2xl bg-blue-50/70 border-2 border-blue-500 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0">
                   <img id="customFacePreviewImg" src="" alt="내 프로필 얼굴" class="w-14 h-14 rounded-full object-cover border-2 border-white shadow-md shrink-0 bg-white" />
@@ -416,17 +379,12 @@
                 </div>
               </div>
 
-              <!-- 기본 6종 아이콘 그리드 -->
-              <div id="avatarSelectorGrid" class="grid grid-cols-3 gap-2">
-                <!-- JS로 6종 아이콘 렌더링 -->
-              </div>
+              <div id="avatarSelectorGrid" class="grid grid-cols-3 gap-2"></div>
             </div>
 
-            <!-- 3. 휴대폰 번호 & Firebase SMS 인증 (영구 세션 유지) -->
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1.5">3. 휴대폰 번호 인증</label>
 
-              <!-- [상태 A] 이미 1회 SMS 인증 완료됨 -->
               <div id="verifiedSessionBox" class="hidden p-3 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="text-base shrink-0">✅</span>
@@ -441,7 +399,6 @@
                 </button>
               </div>
 
-              <!-- [상태 B] 최초 가입 시 SMS 인증 입력칸 -->
               <div id="unverifiedSmsBox">
                 <div class="flex items-stretch gap-1.5 w-full">
                   <input id="regPhone" type="tel" inputmode="numeric" placeholder="01012345678"
@@ -470,21 +427,22 @@
           </div>
         </div>
 
-        <!-- 저장 후 메인 그룹 허브로 이동 버튼 -->
         <div class="pt-6">
           <button type="button" id="saveProfileToHubBtn" onclick="completeProfileAndGoHub()"
             class="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-blue-600/25 transition">
             프로필 저장하고 내 그룹 목록 보기
           </button>
+          <div class="mt-3 text-center">
+            <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="text-[11px] text-slate-400 hover:text-blue-600 underline">
+              개인정보처리방침 및 계정·데이터 삭제 안내
+            </a>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- =====================================================================
-         [2단계 화면] 메인 페이지 (내가 속한 모든 그룹 선택 허브 + 새 그룹 생성/가입)
-         ===================================================================== -->
+    <!-- [2단계 화면] 메인 페이지 (내가 속한 모든 그룹 선택 허브) -->
     <section id="hubScreen" class="hidden absolute inset-0 z-40 bg-slate-50 flex flex-col overflow-hidden">
-      <!-- 상단 내 프로필 요약 바 -->
       <header class="bg-white px-4 pt-5 pb-4 border-b border-slate-200/80 shadow-2xs shrink-0">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-3 min-w-0">
@@ -509,9 +467,7 @@
         </div>
       </header>
 
-      <!-- 중앙: 내가 속한 그룹 목록 & 필수 위치 공유 정책 안내 -->
       <div class="flex-1 overflow-y-auto p-4 space-y-4">
-        <!-- 필수 위치 공유 정책 배너 -->
         <div class="p-3 rounded-2xl bg-blue-50/90 border border-blue-200/80 flex items-start gap-2.5">
           <span class="text-base shrink-0 mt-0.5">📡</span>
           <p class="text-[11px] text-blue-900 leading-relaxed">
@@ -519,7 +475,6 @@
           </p>
         </div>
 
-        <!-- 참여 중인 그룹 섹션 헤더 -->
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-extrabold text-slate-800">
             내가 참여 중인 그룹 <span id="hubGroupCountBadge" class="text-blue-600 ml-1">0</span>
@@ -527,12 +482,8 @@
           <span class="text-[11px] text-slate-400">그룹을 누르면 지도로 이동합니다</span>
         </div>
 
-        <!-- 내 그룹 카드 리스트 -->
-        <div id="hubGroupList" class="space-y-2.5">
-          <!-- JS로 그룹 카드 렌더링 -->
-        </div>
+        <div id="hubGroupList" class="space-y-2.5"></div>
 
-        <!-- 참여한 그룹이 0개일 때 안내 카드 -->
         <div id="hubEmptyState" class="hidden py-10 px-4 rounded-3xl bg-white border border-dashed border-slate-300 text-center">
           <div class="text-3xl mb-2">🗺️</div>
           <p class="text-sm font-extrabold text-slate-800">아직 참여한 그룹이 없습니다</p>
@@ -540,9 +491,14 @@
             아래 버튼을 눌러 새 가족/모임 그룹을 만들거나,<br />전달받은 초대 코드를 입력해 참여하세요.
           </p>
         </div>
+
+        <div class="pt-2 pb-4 text-center">
+          <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="text-[11px] text-slate-400 hover:text-blue-600 underline">
+            개인정보처리방침 · 데이터 삭제 안내
+          </a>
+        </div>
       </div>
 
-      <!-- 하단 고정 액션 버튼: 새 그룹 만들기 & 초대 코드로 가입 -->
       <footer class="bg-white p-4 pb-6 border-t border-slate-200 shrink-0">
         <div class="grid grid-cols-2 gap-2.5">
           <button type="button" onclick="openJoinOrCreateModal('create')"
@@ -559,30 +515,19 @@
       </footer>
     </section>
 
-    <!-- =====================================================================
-         [3단계 화면] 메인 지도 화면 (상단 그룹 전환 필터바 + 네이버 지도 + 채팅)
-         ===================================================================== -->
+    <!-- [3단계 화면] 메인 지도 화면 -->
     <div id="mapScreen" class="hidden relative flex-1 flex flex-col w-full h-full">
-
-      <!-- 상단 플로팅 헤더 (멀티 그룹 전환 필터바 + 현재 그룹 정보 & 나가기) -->
       <header class="absolute top-0 left-0 right-0 z-20 p-3 pt-3.5 pointer-events-none">
         <div class="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-slate-200/80 p-2.5 pointer-events-auto">
-
-          <!-- 최상단: 홈(그룹 목록) 버튼 + 내가 속한 모든 그룹 가로 전환 필터바 -->
           <div class="flex items-center gap-1.5 pb-2 border-b border-slate-100">
             <button type="button" onclick="goToGroupHub()" title="전체 그룹 목록 보기"
               class="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 text-xs font-extrabold flex items-center gap-1 transition">
               <span>🏠</span>
               <span>목록</span>
             </button>
-
-            <!-- 가입된 모든 그룹 필터 알약 탭 리스트 -->
-            <div id="mapGroupFilterBar" class="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              <!-- JS로 가입된 모든 그룹 필터 버튼 렌더링 -->
-            </div>
+            <div id="mapGroupFilterBar" class="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
           </div>
 
-          <!-- 중단: 현재 선택된 그룹 코드 & 참여 인원 & 초대/그룹 나가기 -->
           <div class="flex items-center justify-between gap-2 pt-2 pb-2">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
@@ -614,20 +559,14 @@
             </div>
           </div>
 
-          <!-- 하단: 현재 선택된 그룹의 구성원 빠른 이동 바 -->
-          <div id="memberQuickBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 border-t border-slate-100">
-            <!-- JS로 렌더링 -->
-          </div>
+          <div id="memberQuickBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 border-t border-slate-100"></div>
         </div>
 
-        <!-- 네이버 지도 인증/도메인 미등록 오류 배너 -->
         <div id="naverAuthErrorBanner" class="hidden mt-2 bg-rose-600 text-white rounded-2xl p-3 shadow-xl pointer-events-auto border border-rose-400">
           <div class="flex items-start justify-between gap-2">
             <div class="text-xs leading-relaxed">
               <p class="font-extrabold">⚠️ 네이버 지도 인증 실패 (Web 서비스 URL 확인 필요)</p>
-              <p class="mt-0.5 text-rose-100">
-                네이버 클라우드 콘솔 &gt; Maps &gt; Web 서비스 URL에 아래 주소를 등록해 주세요:
-              </p>
+              <p class="mt-0.5 text-rose-100">네이버 클라우드 콘솔 &gt; Maps &gt; Web 서비스 URL에 아래 주소를 등록해 주세요:</p>
               <code id="currentOriginText" class="block mt-1 px-2 py-1 rounded bg-rose-800/80 font-mono text-[11px] select-all"></code>
             </div>
             <button type="button" onclick="document.getElementById('naverAuthErrorBanner').classList.add('hidden')" class="text-rose-200 hover:text-white text-sm font-bold px-1">✕</button>
@@ -635,11 +574,9 @@
         </div>
       </header>
 
-      <!-- 메인 네이버 지도 뷰포트 -->
       <main id="mapViewport" class="relative flex-1 w-full h-full bg-[#eef2f6] overflow-hidden">
         <div id="naverMapContainer" class="w-full h-full" style="width: 100%; height: 100%;"></div>
 
-        <!-- 샌드박스 미리보기 또는 스크립트 미로드 시 작동하는 폴백 인터랙티브 지도 -->
         <div id="fallbackMapContainer" class="hidden absolute inset-0 z-10 bg-[#eef2f6] overflow-hidden">
           <svg class="w-full h-full" viewBox="0 0 800 1000" preserveAspectRatio="xMidYMid slice">
             <rect width="800" height="1000" fill="#f1f5f9"/>
@@ -656,7 +593,6 @@
           <div id="fallbackPinsLayer" class="absolute inset-0 pointer-events-none"></div>
         </div>
 
-        <!-- 우측 플로팅 지도 컨트롤 ('🎯 내 위치' & '🗂️ 메시지 확인') -->
         <div class="absolute right-3 bottom-36 z-20 flex flex-col items-end gap-2.5">
           <button type="button" onclick="refreshMyGpsPrecision()" title="내 현재 위치 정밀 새로고침"
             class="bg-white/95 backdrop-blur hover:bg-blue-50 active:scale-95 text-blue-600 px-3.5 py-2.5 rounded-2xl shadow-lg border border-slate-200 flex items-center gap-1.5 transition">
@@ -673,7 +609,6 @@
         </div>
       </main>
 
-      <!-- 하단 빠른 상용구 + 지도 말풍선 메시지 입력 바 -->
       <footer class="relative z-20 bg-white border-t border-slate-200 px-3 pt-2 pb-4 sm:pb-5 shadow-[0_-8px_24px_rgba(15,23,42,0.06)]">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar mb-2">
           <button type="button" onclick="sendQuickMessage('지금 출발해요!')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">지금 출발해요!</button>
@@ -692,9 +627,7 @@
       </footer>
     </div>
 
-    <!-- =====================================================================
-         [모달 A] 갤러리 사진 원형 얼굴 크롭(자르기) 모달 (드래그 이동 + 확대/축소)
-         ===================================================================== -->
+    <!-- [모달 A] 갤러리 사진 원형 얼굴 크롭 모달 -->
     <div id="faceCropModal" class="hidden absolute inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex flex-col justify-between p-5 text-white">
       <div class="flex items-center justify-between pt-2">
         <div>
@@ -704,7 +637,6 @@
         <button type="button" onclick="closeFaceCropModal()" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-bold">✕</button>
       </div>
 
-      <!-- 중앙 원형 크롭 캔버스 영역 -->
       <div class="flex-1 flex flex-col items-center justify-center my-4">
         <div class="relative w-[260px] h-[260px] rounded-3xl overflow-hidden bg-slate-900 border-2 border-white/20 shadow-2xl touch-none">
           <canvas id="faceCropCanvas" width="260" height="260" class="w-full h-full cursor-grab active:cursor-grabbing"></canvas>
@@ -713,7 +645,6 @@
           </div>
         </div>
 
-        <!-- 확대/축소 슬라이더 -->
         <div class="w-full max-w-[260px] mt-5 flex items-center gap-3">
           <span class="text-xs text-slate-300 shrink-0">축소</span>
           <input id="faceZoomSlider" type="range" min="0.5" max="3.0" step="0.02" value="1.0"
@@ -735,9 +666,7 @@
       </div>
     </div>
 
-    <!-- =====================================================================
-         [모달 B] 새 그룹 만들기 / 초대 코드로 그룹 가입 모달
-         ===================================================================== -->
+    <!-- [모달 B] 새 그룹 만들기 / 초대 코드로 그룹 가입 모달 -->
     <div id="groupJoinCreateModal" class="hidden absolute inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-[360px] rounded-3xl p-5 shadow-2xl border border-slate-100">
         <div class="flex items-center justify-between mb-2">
@@ -781,9 +710,7 @@
       </div>
     </div>
 
-    <!-- =====================================================================
-         [모달 1] '메시지 확인' 전체 채팅창
-         ===================================================================== -->
+    <!-- [모달 1] '메시지 확인' 전체 채팅창 -->
     <div id="chatDrawer" class="hidden absolute inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex flex-col justify-end">
       <div class="bg-white w-full h-[88%] rounded-t-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up">
         <div class="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between bg-white">
@@ -799,9 +726,7 @@
           </button>
         </div>
 
-        <div id="chatHistoryList" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50">
-          <!-- 시간순 메시지 렌더링 -->
-        </div>
+        <div id="chatHistoryList" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50"></div>
 
         <form onsubmit="handleDrawerMessageSubmit(event)" class="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
           <input id="drawerMessageInput" type="text" maxlength="80" placeholder="메시지 입력 시 채팅창과 지도 말풍선에 동시 표시"
@@ -813,9 +738,7 @@
       </div>
     </div>
 
-    <!-- =====================================================================
-         [모달 2] 지도 화면 내 '👥 초대하기' 모달
-         ===================================================================== -->
+    <!-- [모달 2] 지도 화면 내 '👥 초대하기' 모달 -->
     <div id="inviteModal" class="hidden absolute inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-[360px] rounded-3xl p-5 shadow-2xl border border-slate-100">
         <div class="flex items-center justify-between mb-2">
@@ -863,9 +786,7 @@
       </div>
     </div>
 
-    <!-- =====================================================================
-         [모달 3] '🚪 나가기' 확인 모달 (이 그룹 탈퇴 시에만 위치 공유 중단)
-         ===================================================================== -->
+    <!-- [모달 3] '🚪 나가기' 확인 모달 -->
     <div id="leaveConfirmModal" class="hidden absolute inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-[340px] rounded-3xl p-5 shadow-2xl text-center">
         <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center text-2xl mx-auto mb-3">🚪</div>
@@ -887,9 +808,7 @@
       </div>
     </div>
 
-    <!-- =====================================================================
-         [모달 4] 1명 잔류 시 자동 그룹 해제 안내 모달
-         ===================================================================== -->
+    <!-- [모달 4] 1명 잔류 시 자동 그룹 해제 안내 모달 -->
     <div id="groupDissolvedModal" class="hidden absolute inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-[340px] rounded-3xl p-5 shadow-2xl text-center">
         <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-2xl mx-auto mb-3">🔔</div>
@@ -909,9 +828,6 @@
 
   </div>
 
-  <!-- =====================================================================
-       네이버 지도 API v3 동적 로더 (ncpKeyId 우선 로드 -> 실패 시 ncpClientId 폴백)
-       ===================================================================== -->
   <script>
     window.__naverMapSdkState = {
       loaded: false,
@@ -970,10 +886,8 @@
       document.head.appendChild(script);
     }
 
-    // 페이지 로드 시 네이버 지도 API 스크립트 우선 로드 시작
     loadNaverMapScript("ncpKeyId");
 
-    // 메인 애플리케이션 즉시 실행 함수
     (function initWhereAreWeApp() {
       const projectId = "where-are-we-abc46";
       const firebaseConfig = {
@@ -993,7 +907,6 @@
       fbAuth.languageCode = "ko";
       const fbDb = firebase.firestore();
 
-      // 앱 삭제나 브라우저 쿠키 초기화 전까지 영구 로그인 세션 유지
       fbAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch((err) => {
         console.warn("세션 영구 유지 안내:", err.message);
       });
@@ -1002,7 +915,6 @@
       let recaptchaVerifier = null;
       const isSandboxedPreview = window.self !== window.top;
 
-      // 스플래시 인트로 제어 (최소 3.6초 가족 지도 애니메이션 감상 + 우측 상단 즉시 건너뛰기 지원)
       const splashStartedAt = Date.now();
       const MIN_SPLASH_DURATION_MS = 3600;
       let authCheckCompleted = false;
@@ -1035,7 +947,6 @@
         }, remaining);
       }
 
-      // 6가지 기본 프로필 아이콘
       const PROFILE_TYPES = [
         { id: "adult_male", label: "성인남성", emoji: "👨", color: "#2563eb" },
         { id: "adult_female", label: "성인여성", emoji: "👩", color: "#e11d48" },
@@ -1102,9 +1013,6 @@
         renderAllMapPinsAndBubbles();
       };
 
-      // ---------------------------------------------------------------------
-      // 갤러리 사진 불러오기 & 원형 얼굴 크롭(드래그 + 확대/축소) 로직
-      // ---------------------------------------------------------------------
       const cropState = {
         img: null,
         scale: 1,
@@ -1292,9 +1200,6 @@
         renderProfileSetupAvatarUI();
       };
 
-      // ---------------------------------------------------------------------
-      // 영구 SMS 인증 세션 감지 & 기존 가입 그룹 복원
-      // ---------------------------------------------------------------------
       fbAuth.onAuthStateChanged(async (user) => {
         try {
           const savedProfile = loadSavedProfileMeta();
@@ -1340,7 +1245,6 @@
         }
       });
 
-      // 네트워크 지연 시에도 스플래시 화면이 무한 대기하지 않도록 최대 4.8초 안전 해제 타이머
       setTimeout(() => {
         authCheckCompleted = true;
         tryDismissSplashOverlay();
@@ -1413,9 +1317,6 @@
         }
       }
 
-      // ---------------------------------------------------------------------
-      // 휴대폰 SMS 인증번호 발송 및 확인
-      // ---------------------------------------------------------------------
       function formatKoreanE164(rawPhone) {
         const digits = rawPhone.replace(/\D/g, "");
         if (digits.startsWith("82")) return "+" + digits;
@@ -1489,9 +1390,6 @@
         }
       };
 
-      // ---------------------------------------------------------------------
-      // [1단계 -> 2단계] 프로필 저장 및 메인 그룹 허브 이동
-      // ---------------------------------------------------------------------
       function buildUserProfileObject(name) {
         const profileMeta = PROFILE_TYPES.find(p => p.id === state.selectedProfileId) || PROFILE_TYPES[0];
         state.userProfile = {
@@ -1547,9 +1445,6 @@
         renderProfileSetupAvatarUI();
       };
 
-      // ---------------------------------------------------------------------
-      // [2단계 화면] 메인 그룹 허브 렌더링 & 새 그룹 생성 / 초대 코드 가입
-      // ---------------------------------------------------------------------
       async function syncJoinedGroupsFromFirestore() {
         if (state.useFallbackMap || !state.userProfile) return;
 
@@ -1783,9 +1678,6 @@
         }
       };
 
-      // ---------------------------------------------------------------------
-      // 전 그룹 동시 실시간 위치 동기화 (15m 이동 거리 기반 DB 쓰기 최적화 + 배터리/이동상태)
-      // ---------------------------------------------------------------------
       function calcDistanceMeters(lat1, lng1, lat2, lng2) {
         if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return Infinity;
         const R = 6371000;
@@ -1853,7 +1745,6 @@
           async (pos) => {
             const { latitude, longitude, accuracy, speed } = pos.coords;
 
-            // 1) 이동 상태 판별: 속도(>= 0.8m/s) 또는 마지막 저장 위치 대비 15m 이상 이동
             const movedFromSaved = calcDistanceMeters(
               state.lastSavedLat,
               state.lastSavedLng,
@@ -1864,7 +1755,6 @@
             const movingStateChanged = state.lastSavedMoving !== null && nextMoving !== state.lastSavedMoving;
             state.isMoving = nextMoving;
 
-            // 2) 오차 필터링: 초기 수신이거나 정밀도 150m 이내 좌표 반영
             if (!state.initialCentered || accuracy <= 150 || !state.lastAccuracy || accuracy <= state.lastAccuracy) {
               state.lastCenterLat = latitude;
               state.lastCenterLng = longitude;
@@ -1876,8 +1766,6 @@
               state.naverMap.panTo(new naver.maps.LatLng(latitude, longitude));
             }
 
-            // 3) Firestore DB 쓰기 절약 조건 검사:
-            //    최초 저장, 15m 이상 이동, 이동/정지 상태 변경, 배터리 5% 이상 변동, 또는 3분(180초) 생존 신호 경과 시에만 DB 쓰기
             const now = Date.now();
             const isFirstSave = state.lastSavedLat === null || state.lastSavedLng === null;
             const heartbeatDue = now - state.lastSavedAt >= 180000;
@@ -1949,9 +1837,6 @@
         }
       };
 
-      // ---------------------------------------------------------------------
-      // [3단계 화면] 특정 그룹 지도 화면 진입 및 상단 그룹 필터 바 전환
-      // ---------------------------------------------------------------------
       window.enterSpecificGroupMap = async function(groupCode) {
         stopActiveGroupSubscriptions();
 
@@ -2126,9 +2011,6 @@
         document.getElementById("groupDissolvedModal").classList.remove("hidden");
       }
 
-      // ---------------------------------------------------------------------
-      // 네이버 지도 초기화 & 마커 렌더링
-      // ---------------------------------------------------------------------
       function triggerMapResizeRefresh() {
         window.dispatchEvent(new Event("resize"));
         if (state.naverMap && window.naver && window.naver.maps) {
@@ -2312,9 +2194,6 @@
         if (state.isChatOpen) renderChatHistory();
       }, 1000);
 
-      // ---------------------------------------------------------------------
-      // 메시지 전송 & '메시지 확인' 전체 채팅 내역 창
-      // ---------------------------------------------------------------------
       async function postMessage(text) {
         const trimmed = text.trim();
         if (!trimmed || !state.userProfile || !state.activeGroupCode) return;
@@ -2468,9 +2347,6 @@
         listEl.scrollTop = listEl.scrollHeight;
       }
 
-      // ---------------------------------------------------------------------
-      // 상단 구성원 빠른 이동 바 & 초대 모달 & 그룹 탈퇴(나가기) 처리
-      // ---------------------------------------------------------------------
       function updateGroupHeaderUI() {
         const count = state.members.length;
         document.getElementById("memberCountBadge").textContent = `${count}명`;
@@ -2623,9 +2499,6 @@
         state.naverMarkers = {};
       }
 
-      // ---------------------------------------------------------------------
-      // 공통 유틸리티 & 초기화
-      // ---------------------------------------------------------------------
       let toastTimeout = null;
       function showToast(msg) {
         const el = document.getElementById("toastBanner");
