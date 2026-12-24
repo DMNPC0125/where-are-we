@@ -5,19 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>우리어디야</title>
 
-  <!-- 스마트폰 홈 화면 추가(PWA) 전용 앱 이름 & 아이콘 설정 -->
+  <!-- 스마트폰 홈 화면 추가(PWA) 및 스토어 패키징용 정적 매니페스트 연결 -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="우리어디야" />
   <meta name="application-name" content="우리어디야" />
   <meta name="theme-color" content="#EFF6FF" />
-  <link id="pwaFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%232563EB'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='260'%3E%F0%9F%93%8D%3C/text%3E%3C/svg%3E" />
-  <link id="pwaAppleTouchIcon" rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%232563EB'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='260'%3E%F0%9F%93%8D%3C/text%3E%3C/svg%3E" />
-  <link id="pwaManifestLink" rel="manifest" />
+  <link id="pwaFavicon" rel="icon" type="image/png" href="/icon-192.png" />
+  <link id="pwaAppleTouchIcon" rel="apple-touch-icon" href="/icon-512.png" />
+  <link id="pwaManifestLink" rel="manifest" href="/manifest.json" />
 
   <script>
-    // iOS Safari & Android Chrome 모두에서 선명한 512x512 PNG 홈 화면 아이콘과 manifest.json 동적 생성
-    (function setupDynamicPwaIconAndManifest() {
+    // 정적 아이콘 파일이 없는 경우를 대비한 자동 PNG 폴백 & Service Worker 등록
+    (function setupPwaAssetsAndServiceWorker() {
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/service-worker.js").catch((err) => {
+            console.warn("Service Worker 등록 안내:", err.message);
+          });
+        });
+      }
+
       try {
         const canvas = document.createElement("canvas");
         canvas.width = 512;
@@ -44,13 +52,11 @@
           ctx.closePath();
           ctx.fill();
 
-          // 바닥 그림자
           ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
           ctx.beginPath();
           ctx.ellipse(256, 405, 86, 22, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          // 흰색 위치 핀
           ctx.fillStyle = "#ffffff";
           ctx.beginPath();
           ctx.arc(256, 206, 108, Math.PI * 0.82, Math.PI * 0.18, false);
@@ -58,7 +64,6 @@
           ctx.closePath();
           ctx.fill();
 
-          // 핀 중앙 하트/포인트
           ctx.fillStyle = "#f43f5e";
           ctx.beginPath();
           ctx.arc(256, 204, 44, 0, Math.PI * 2);
@@ -68,63 +73,9 @@
           const appleIcon = document.getElementById("pwaAppleTouchIcon");
           const favIcon = document.getElementById("pwaFavicon");
           if (appleIcon) appleIcon.href = pngDataUrl;
-          if (favIcon) {
-            favIcon.type = "image/png";
-            favIcon.href = pngDataUrl;
-          }
-
-          // 스플래시 전용 이미지 생성: 상단에 큰 '우리어디야' 글자 + 정중앙 파란 앱 아이콘 배치
-          const splashCanvas = document.createElement("canvas");
-          splashCanvas.width = 512;
-          splashCanvas.height = 512;
-          const sCtx = splashCanvas.getContext("2d");
-          let splashPngUrl = pngDataUrl;
-
-          if (sCtx) {
-            sCtx.clearRect(0, 0, 512, 512);
-            sCtx.fillStyle = "#1E3A8A";
-            sCtx.font = "900 54px 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif";
-            sCtx.textAlign = "center";
-            sCtx.textBaseline = "middle";
-            sCtx.fillText("우리어디야", 256, 72);
-
-            const iconSize = 248;
-            const iconX = (512 - iconSize) / 2;
-            const iconY = 148;
-            sCtx.drawImage(canvas, iconX, iconY, iconSize, iconSize);
-            splashPngUrl = splashCanvas.toDataURL("image/png");
-          }
-
-          const manifestObj = {
-            name: "",
-            short_name: "우리어디야",
-            start_url: window.location.origin + "/",
-            display: "standalone",
-            background_color: "#EFF6FF",
-            theme_color: "#EFF6FF",
-            icons: [
-              {
-                src: splashPngUrl,
-                sizes: "512x512",
-                type: "image/png",
-                purpose: "any"
-              },
-              {
-                src: pngDataUrl,
-                sizes: "512x512",
-                type: "image/png",
-                purpose: "maskable"
-              }
-            ]
-          };
-          const blob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
-          const manifestUrl = URL.createObjectURL(blob);
-          const manifestLink = document.getElementById("pwaManifestLink");
-          if (manifestLink) manifestLink.href = manifestUrl;
+          if (favIcon) favIcon.href = pngDataUrl;
         }
-      } catch (e) {
-        console.warn("PWA 동적 아이콘 생성 스킵:", e);
-      }
+      } catch (e) {}
     })();
   </script>
 
