@@ -1,12 +1,8 @@
-[
-  {
-    "relation": ["delegate_permission/common.handle_all_urls"],
-    "target": {
-      "namespace": "android_app",
-      "package_name": "app.vercel.where_are_we_two.twa",
-      "sha256_cert_fingerprints": [
-        "여기에_PWABuilder에서_발급받은_SHA256_지문을_붙여넣으세요"
-      ]
-    }
-  }
-]
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.where_are_we_two.twa",
+        "sha256_cert_fingerprints": ["33:AD:69:D3:16:49:4B:E0:7E:47:44:79:50:B5:E2:22:A7:D8:8F:5B:CB:89:D1:98:B8:2A:65:1E:98:27:50:B4"]
+      }
+    }]
