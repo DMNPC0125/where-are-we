@@ -2,7 +2,7 @@
   "id": "/",
   "name": "우리어디야",
   "short_name": "우리어디야",
-  "description": "가족과 함께 보는 실시간 위치 공유 및 1분 말풍선 지도톡",
+  "description": "모임·그룹 구성원이 함께 보는 실시간 위치 공유 및 1분 말풍선 지도톡",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
