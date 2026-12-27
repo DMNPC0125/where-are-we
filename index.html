@@ -1307,7 +1307,6 @@
           statusEl.innerHTML = `<span class="text-amber-700 font-bold">카카오 로그인 창을 여는 중입니다...</span>`;
           const provider = new firebase.auth.OAuthProvider("oidc.kakao");
           provider.addScope("profile_nickname");
-          provider.addScope("account_email");
           const result = await fbAuth.signInWithPopup(provider);
           const pInfo = detectProviderInfo(result.user);
           state.isAccountVerified = true;
