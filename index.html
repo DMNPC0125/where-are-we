@@ -1820,23 +1820,24 @@
             zoomControl: false
           });
 
-          const primaryTile = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-            attribution: "&copy; OpenStreetMap &copy; CARTO",
-            subdomains: "abcd",
+          // API 키가 전혀 필요 없는 100% 무료 공식 OpenStreetMap & CARTO 타일 적용
+          const osmTile = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: "&copy; OpenStreetMap contributors",
             maxZoom: 19
           });
 
-          primaryTile.on("tileerror", () => {
+          osmTile.on("tileerror", () => {
             if (!state.tileFallbackApplied && state.leafletMap) {
               state.tileFallbackApplied = true;
-              L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-                attribution: "&copy; OpenStreetMap contributors",
+              L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+                attribution: "&copy; OpenStreetMap &copy; CARTO",
+                subdomains: "abcd",
                 maxZoom: 19
               }).addTo(state.leafletMap);
             }
           });
 
-          primaryTile.addTo(state.leafletMap);
+          osmTile.addTo(state.leafletMap);
         } else {
           state.leafletMap.invalidateSize(true);
           state.leafletMap.setView([lat, lng], state.leafletMap.getZoom() || 16);
