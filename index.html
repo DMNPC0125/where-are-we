@@ -18,8 +18,8 @@
   <script src="https://cdn.tailwindcss.com"></script>
 
   <!-- Leaflet 지도 CSS & JS -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
   <!-- Firebase Compat SDK v10.12.2 -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -46,9 +46,19 @@
     }
 
     #leafletMap {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
+      min-height: 300px;
       z-index: 1;
+      background-color: #e2e8f0;
+    }
+
+    .leaflet-container {
+      width: 100% !important;
+      height: 100% !important;
+      font-family: inherit;
     }
 
     .leaflet-control-attribution {
@@ -369,7 +379,7 @@
     </section>
 
     <!-- [3단계 화면] 실시간 지도 & 1분 말풍선 채팅 화면 -->
-    <div id="mapScreen" class="hidden relative flex-1 flex flex-col w-full h-full">
+    <div id="mapScreen" class="hidden relative flex-1 min-h-0 flex flex-col w-full h-full">
       <header class="absolute top-0 left-0 right-0 z-20 p-3 pt-3.5 pointer-events-none">
         <div class="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-slate-200/80 p-2.5 pointer-events-auto">
           <div class="flex items-center gap-1.5 pb-2 border-b border-slate-100">
@@ -413,12 +423,12 @@
         </div>
       </header>
 
-      <!-- Leaflet 지도 영역 -->
-      <main class="relative flex-1 w-full h-full bg-[#e2e8f0] overflow-hidden">
+      <!-- Leaflet 지도 영역 (명시적 높이 및 절대 배치로 렌더링 보장) -->
+      <main class="relative flex-1 min-h-0 w-full h-full bg-[#e2e8f0] overflow-hidden">
         <div id="leafletMap"></div>
 
         <!-- 우측 하단 플로팅 버튼 -->
-        <div class="absolute right-3 bottom-36 z-20 flex flex-col items-end gap-2.5">
+        <div class="absolute right-3 bottom-4 z-20 flex flex-col items-end gap-2.5">
           <button type="button" onclick="refreshMyGpsPrecision()" title="내 현재 위치 정밀 새로고침"
             class="bg-white/95 backdrop-blur hover:bg-blue-50 active:scale-95 text-blue-600 px-3.5 py-2.5 rounded-2xl shadow-lg border border-slate-200 flex items-center gap-1.5 transition">
             <span class="text-sm">🎯</span>
@@ -435,7 +445,7 @@
       </main>
 
       <!-- 하단 말풍선 입력창 -->
-      <footer class="relative z-20 bg-white border-t border-slate-200 px-3 pt-2 pb-4 sm:pb-5 shadow-[0_-8px_24px_rgba(15,23,42,0.06)]">
+      <footer class="relative z-20 shrink-0 bg-white border-t border-slate-200 px-3 pt-2 pb-4 sm:pb-5 shadow-[0_-8px_24px_rgba(15,23,42,0.06)]">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar mb-2">
           <button type="button" onclick="sendQuickMessage('지금 출발해요!')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">지금 출발해요!</button>
           <button type="button" onclick="sendQuickMessage('거의 다 왔어요')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">거의 다 왔어요</button>
@@ -716,6 +726,7 @@
         unsubMessages: null,
         leafletMap: null,
         leafletMarkers: {},
+        tileFallbackApplied: false,
         lastCenterLat: 37.5665,
         lastCenterLng: 126.9780,
         lastAccuracy: null,
@@ -1015,7 +1026,7 @@
         state.isHandlingAuthAction = false;
       };
 
-      // 로그인 성공 후 공통 후속 처리 (자동 그룹 허브 이동 또는 이름 입력 안내)
+      // 로그인 성공 후 공통 후속 처리
       async function finalizeLoginAndProceed(user, fallbackProviderLabel) {
         if (!user) return;
         const pInfo = detectProviderInfo(user);
@@ -1046,7 +1057,6 @@
           return;
         }
 
-        // 신규 로그인 사용자: displayName이 있으면 이름 자동 채움
         if (!nameInput.value.trim() && user.displayName) {
           nameInput.value = user.displayName.slice(0, 12);
         }
@@ -1055,7 +1065,6 @@
         switchScreen("auth");
 
         if (nameInput.value.trim()) {
-          // 이름이 이미 채워져 있으면 바로 저장 후 허브로 진입
           await completeProfileAndGoHub();
         } else {
           nameInput.focus();
@@ -1063,7 +1072,7 @@
         }
       }
 
-      // 리다이렉트 로그인 복귀 수신 (모바일/팝업 차단 시)
+      // 리다이렉트 로그인 복귀 수신
       const redirectPromise = fbAuth.getRedirectResult()
         .then(async (result) => {
           if (result && result.user) {
@@ -1083,7 +1092,7 @@
           }
         });
 
-      // 인증 상태 감시 (isHandlingAuthAction 가드로 중복 화면 전환 방지)
+      // 인증 상태 감시
       fbAuth.onAuthStateChanged(async (user) => {
         try {
           await redirectPromise;
@@ -1115,7 +1124,6 @@
         }
       });
 
-      // 네트워크 지연 대비 스플래시 최대 대기 안전장치 (3.5초)
       setTimeout(() => {
         if (!state.initialAuthResolved) {
           switchScreen("auth");
@@ -1170,7 +1178,6 @@
         const statusEl = document.getElementById("socialAuthStatus");
         const btn = document.getElementById("kakaoLoginBtn");
         const provider = new firebase.auth.OAuthProvider("oidc.kakao");
-        // 이메일 비즈 심사 없이 즉시 통과하도록 profile_nickname만 요청
         provider.addScope("profile_nickname");
 
         state.isHandlingAuthAction = true;
@@ -1798,7 +1805,14 @@
       };
 
       function initOrRefreshLeafletMap(lat, lng) {
-        if (!window.L) return;
+        const mapContainer = document.getElementById("leafletMap");
+        if (!mapContainer) return;
+
+        if (!window.L) {
+          setTimeout(() => initOrRefreshLeafletMap(lat, lng), 250);
+          return;
+        }
+
         if (!state.leafletMap) {
           state.leafletMap = L.map("leafletMap", {
             center: [lat, lng],
@@ -1806,20 +1820,45 @@
             zoomControl: false
           });
 
-          L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+          const primaryTile = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
             attribution: "&copy; OpenStreetMap &copy; CARTO",
             subdomains: "abcd",
             maxZoom: 19
-          }).addTo(state.leafletMap);
+          });
+
+          primaryTile.on("tileerror", () => {
+            if (!state.tileFallbackApplied && state.leafletMap) {
+              state.tileFallbackApplied = true;
+              L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                attribution: "&copy; OpenStreetMap contributors",
+                maxZoom: 19
+              }).addTo(state.leafletMap);
+            }
+          });
+
+          primaryTile.addTo(state.leafletMap);
         } else {
-          state.leafletMap.invalidateSize();
+          state.leafletMap.invalidateSize(true);
           state.leafletMap.setView([lat, lng], state.leafletMap.getZoom() || 16);
         }
-        setTimeout(() => {
-          if (state.leafletMap) state.leafletMap.invalidateSize();
-        }, 200);
+
+        // 화면 전환 애니메이션 및 레이아웃 확정 후 타일 재정렬 보장
+        [100, 350, 800].forEach(delay => {
+          setTimeout(() => {
+            if (state.leafletMap) {
+              state.leafletMap.invalidateSize(true);
+            }
+          }, delay);
+        });
+
         renderAllMapPinsAndBubbles();
       }
+
+      window.addEventListener("resize", () => {
+        if (state.leafletMap) {
+          state.leafletMap.invalidateSize(true);
+        }
+      });
 
       function renderMapTopGroupFilterBar() {
         const bar = document.getElementById("mapGroupFilterBar");
