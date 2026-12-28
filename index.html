@@ -567,28 +567,30 @@
         <div id="leafletMap"></div>
 
         <!-- 지도 위 깃발 위치 직접 선택 모드 안내 및 십자선 -->
-        <div id="flagPinpointOverlay" class="hidden pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center">
-          <div class="mb-24 px-3.5 py-1.5 rounded-full bg-slate-900/90 text-white text-xs font-bold shadow-lg">
+        <div id="flagPinpointOverlay" class="hidden pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-between py-6 px-4">
+          <div class="px-4 py-2 rounded-full bg-slate-900/95 text-white text-xs font-extrabold shadow-xl border border-white/15">
             지도를 움직여 깃발을 꽂을 위치에 맞춰주세요
           </div>
-          <div class="relative -mt-12 flex flex-col items-center">
+
+          <div class="relative flex flex-col items-center">
             <span class="text-4xl drop-shadow-md animate-bounce">🚩</span>
-            <span class="w-3 h-3 rounded-full bg-rose-600 border-2 border-white shadow"></span>
+            <span class="w-3.5 h-3.5 rounded-full bg-rose-600 border-2 border-white shadow-md"></span>
           </div>
-          <div class="pointer-events-auto mt-10 flex items-center gap-2">
+
+          <div class="pointer-events-auto flex items-center gap-2.5 bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-2xl border border-slate-200">
             <button type="button" onclick="cancelFlagPinpointMode()"
-              class="px-4 py-2.5 rounded-2xl bg-white text-slate-700 border border-slate-300 text-xs font-extrabold shadow-lg">
+              class="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-extrabold transition">
               취소
             </button>
             <button type="button" onclick="confirmPinpointCenterLocation()"
-              class="px-4 py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-lg">
-              이 위치에 깃발 꽂기
+              class="px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs font-extrabold shadow-md transition">
+              🚩 이 위치에 깃발 꽂기
             </button>
           </div>
         </div>
 
         <!-- 우측 하단 플로팅 버튼 -->
-        <div class="absolute right-3 bottom-4 z-20 flex flex-col items-end gap-2">
+        <div id="mapFloatingControls" class="absolute right-3 bottom-4 z-20 flex flex-col items-end gap-2">
           <div class="flex items-center gap-1.5">
             <button type="button" id="toggleFlagsVisibilityBtn" onclick="toggleAllFlagsVisibility()" title="지도 위 모든 깃발 보임/숨김"
               class="bg-white/95 backdrop-blur hover:bg-amber-50 active:scale-95 text-slate-800 px-3 py-2 rounded-2xl shadow-lg border border-slate-200 flex items-center gap-1 text-xs font-bold transition">
@@ -2994,14 +2996,20 @@
       window.startFlagPinpointMode = function() {
         closeFlagCreateModal();
         document.getElementById("flagPinpointOverlay").classList.remove("hidden");
+        const controls = document.getElementById("mapFloatingControls");
+        if (controls) controls.classList.add("hidden");
       };
 
       window.cancelFlagPinpointMode = function() {
         document.getElementById("flagPinpointOverlay").classList.add("hidden");
+        const controls = document.getElementById("mapFloatingControls");
+        if (controls) controls.classList.remove("hidden");
       };
 
       window.confirmPinpointCenterLocation = function() {
         document.getElementById("flagPinpointOverlay").classList.add("hidden");
+        const controls = document.getElementById("mapFloatingControls");
+        if (controls) controls.classList.remove("hidden");
         const center = getCurrentMapCenter();
         openFlagCreateModalAt(center.lat, center.lng, `지도 지정 위치 (${center.lat.toFixed(5)}, ${center.lng.toFixed(5)})`);
       };
