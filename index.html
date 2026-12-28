@@ -81,7 +81,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 
-  <!-- Leaflet 지도 CSS & JS (해외 고해상도 글로벌 지도 및 폴백용) -->
+  <!-- Leaflet 지도 CSS & JS (해외 글로벌 지도 및 폴백용) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
@@ -549,7 +549,7 @@
         <div id="memberQuickBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 border-t border-slate-100"></div>
       </header>
 
-      <!-- 하이브리드 지도 영역 (국내: 네이버 지도 / 해외: 고해상도 글로벌 지도) -->
+      <!-- 하이브리드 지도 영역 (국내: 네이버 지도 / 해외: 글로벌 지도) -->
       <main class="relative flex-1 min-h-0 w-full h-full bg-[#e2e8f0] overflow-hidden">
         <div id="naverMapContainer"></div>
         <div id="leafletMap"></div>
@@ -672,10 +672,16 @@
         </div>
         <h3 id="jcModalTitle" class="text-lg font-extrabold text-slate-900">새 위치 공유 모임 만들기</h3>
         <p id="jcModalDesc" class="text-xs text-slate-500 mt-1 leading-relaxed">
-          8자리 영문+숫자 초대 코드로 최대 10명까지 함께 위치를 공유할 수 있습니다.
+          모임(방) 이름과 8자리 초대 코드를 설정해 최대 10명까지 함께 위치를 공유할 수 있습니다.
         </p>
 
         <div class="mt-4 space-y-3">
+          <div id="jcRoomTitleWrapper">
+            <label class="block text-xs font-bold text-slate-700 mb-1">그룹(방) 이름 (예: 가족 나들이, 주말 등산)</label>
+            <input id="jcRoomTitleInput" type="text" maxlength="18" placeholder="예: 우리 가족 위치공유"
+              class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none" />
+          </div>
+
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">이 그룹에서 표시될 내 이름 (닉네임)</label>
             <input id="jcGroupNameInput" type="text" maxlength="14" placeholder="비워두면 기본 프로필 이름이 사용됩니다"
@@ -830,7 +836,6 @@
           주소·장소를 검색하거나, 지도 화면에서 직접 위치를 골라 그룹원들과 공유하세요.
         </p>
 
-        <!-- 방법 1: 지도에서 직접 선택 버튼 -->
         <div class="mt-3">
           <button type="button" onclick="startFlagPinpointMode()"
             class="w-full py-2.5 px-3 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
@@ -839,7 +844,6 @@
           </button>
         </div>
 
-        <!-- 방법 2: 주소 / 장소 검색 -->
         <div class="mt-3">
           <label class="block text-xs font-bold text-slate-700 mb-1">주소 또는 장소명 검색 (국내 · 해외 가능)</label>
           <div class="flex items-center gap-1.5">
@@ -854,13 +858,11 @@
           <div id="flagSearchResultsList" class="hidden mt-2 max-h-32 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 divide-y divide-slate-200 text-xs"></div>
         </div>
 
-        <!-- 선택된 좌표 표시 -->
         <div class="mt-3 p-2.5 rounded-xl bg-blue-50/70 border border-blue-100">
           <p class="text-[11px] font-bold text-blue-800">선택된 위치</p>
           <p id="selectedFlagLocationText" class="text-xs font-extrabold text-slate-800 truncate mt-0.5">현재 지도 중심 위치</p>
         </div>
 
-        <!-- 깃발 이름 및 메모 -->
         <div class="mt-3 space-y-2.5">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">깃발 제목 (필수)</label>
@@ -969,7 +971,6 @@
     loadNaverMapScript("ncpKeyId");
 
     (function initWhereAreWeApp() {
-      // 1. Firebase 초기화
       const projectId = "where-are-we-abc46";
       const firebaseConfig = {
         apiKey: "AIzaSyB3dg0IiLobkhqOTCSU_G6N7ADqhkbBy5E",
@@ -1022,14 +1023,12 @@
         }, remaining);
       }
 
-      // 정책 상수
       const MAX_GROUPS_PER_USER = 3;
       const MAX_MEMBERS_PER_GROUP = 10;
       const MAX_FLAGS_PER_MEMBER = 3;
       const MAX_TOTAL_FLAGS_PER_GROUP = 30;
       const INVITE_CODE_LENGTH = 8;
 
-      // 그룹원 10명 전용 고유 10색 팔레트
       const MEMBER_DISTINCT_COLORS = [
         "#2563eb", // 1. 로열 블루
         "#e11d48", // 2. 크림슨 레드
@@ -1104,15 +1103,14 @@
         isMoving: false,
         initialCentered: false,
         pendingInviteCode: "",
-        isHandlingAuthAction: false
+        isHandlingAuthAction: false,
+        currentModalMode: "create"
       };
 
-      // 대한민국 영토 좌표 판별
       function isInsideSouthKorea(lat, lng) {
         return lat >= 33.0 && lat <= 38.9 && lng >= 124.5 && lng <= 132.0;
       }
 
-      // 그룹원별 고유 색상 결정 (입장 순서 기반 10색 중복 최소화)
       function getMemberAssignedColor(member) {
         if (!member) return MEMBER_DISTINCT_COLORS[0];
         const sorted = [...state.members].sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
@@ -1145,11 +1143,11 @@
         const center = getCurrentMapCenter();
         const nextEngine = state.activeMapEngine === "naver" ? "global" : "naver";
         if (nextEngine === "naver" && (!window.naver || !window.naver.maps || window.__naverMapSdkState.authFailed)) {
-          showToast("⚠️ 네이버 지도는 도메인 승인 후 사용 가능합니다. 글로벌 고해상도 지도를 유지합니다.");
+          showToast("⚠️ 네이버 지도는 도메인 승인 후 사용 가능합니다. 글로벌 지도를 유지합니다.");
           return;
         }
         switchHybridMapEngine(nextEngine, center.lat, center.lng);
-        showToast(nextEngine === "naver" ? "🇰🇷 국내 네이버 지도로 전환했습니다." : "🌏 해외 글로벌 고해상도 지도로 전환했습니다.");
+        showToast(nextEngine === "naver" ? "🇰🇷 국내 네이버 지도로 전환했습니다." : "🌏 해외 글로벌 지도로 전환했습니다.");
       };
 
       function getCurrentMapCenter() {
@@ -1185,7 +1183,9 @@
 
         if (resolvedEngine === "naver") {
           naverEl.style.display = "block";
+          naverEl.style.visibility = "visible";
           naverEl.style.zIndex = "3";
+          leafletEl.style.display = "none";
           leafletEl.style.zIndex = "1";
           if (toggleBtn) toggleBtn.textContent = "🇰🇷 네이버";
 
@@ -1212,7 +1212,7 @@
                 const c = state.naverMap.getCenter();
                 if (!isInsideSouthKorea(c.lat(), c.lng())) {
                   switchHybridMapEngine("global", c.lat(), c.lng());
-                  showToast("🌏 해외 지역이 감지되어 글로벌 고해상도 지도로 자동 전환되었습니다.");
+                  showToast("🌏 해외 지역이 감지되어 글로벌 지도로 자동 전환되었습니다.");
                 }
               }
             });
@@ -1224,7 +1224,13 @@
             if (state.naverMap) naver.maps.Event.trigger(state.naverMap, "resize");
           }, d));
         } else {
+          // 네이버 지도 컨테이너를 완전히 숨겨잔여 오버레이/문구 차단
           naverEl.style.display = "none";
+          naverEl.style.visibility = "hidden";
+          naverEl.style.zIndex = "1";
+
+          leafletEl.style.display = "block";
+          leafletEl.style.visibility = "visible";
           leafletEl.style.zIndex = "3";
           if (toggleBtn) toggleBtn.textContent = "🌏 글로벌";
           initOrRefreshLeafletMap(centerLat, centerLng);
@@ -1234,7 +1240,6 @@
         renderAllFlagMarkers();
       }
 
-      // 갤러리 원형 얼굴 크롭
       const cropState = {
         img: null,
         scale: 1,
@@ -1447,7 +1452,6 @@
         };
       }
 
-      // 모바일 리다이렉트 복귀 결과 수신
       fbAuth.getRedirectResult().then((result) => {
         if (result && result.user) {
           const info = detectProviderInfo(result.user);
@@ -1779,13 +1783,15 @@
 
           const validGroups = [];
           for (const [code, meta] of remoteMap.entries()) {
+            const groupDoc = await fbDb.collection("groups").doc(code).get();
             const memberDoc = await fbDb.collection("groups").doc(code).collection("members").doc(state.userProfile.uid).get();
             if (memberDoc.exists) {
               const allMembersSnap = await fbDb.collection("groups").doc(code).collection("members").get();
               const memberData = memberDoc.data();
+              const serverGroupName = (groupDoc.exists && groupDoc.data().groupName) || meta.name || `그룹 ${code}`;
               validGroups.push({
                 code,
-                name: meta.name || `그룹 ${code}`,
+                name: serverGroupName,
                 displayNameInGroup: memberData.name || meta.displayNameInGroup || state.userProfile.name,
                 joinedAt: memberData.joinedAt || meta.joinedAt || Date.now(),
                 memberCount: allMembersSnap.size
@@ -1880,19 +1886,25 @@
           return;
         }
 
+        state.currentModalMode = mode;
         const badge = document.getElementById("jcModalBadge");
         const title = document.getElementById("jcModalTitle");
         const desc = document.getElementById("jcModalDesc");
+        const roomTitleWrapper = document.getElementById("jcRoomTitleWrapper");
+        const roomTitleInput = document.getElementById("jcRoomTitleInput");
         const nameInput = document.getElementById("jcGroupNameInput");
         const codeInput = document.getElementById("jcGroupCodeInput");
         const regenBtn = document.getElementById("jcRegenCodeBtn");
         const submitBtn = document.getElementById("jcSubmitBtn");
 
         nameInput.value = "";
+        roomTitleInput.value = "";
+
         if (mode === "create") {
           badge.textContent = "새 그룹 생성";
           title.textContent = "새 위치 공유 모임 만들기";
-          desc.textContent = `생성된 8자리 초대 코드를 공유해 최대 ${MAX_MEMBERS_PER_GROUP}명까지 함께할 수 있습니다.`;
+          desc.textContent = `방 이름과 8자리 초대 코드를 설정해 최대 ${MAX_MEMBERS_PER_GROUP}명까지 함께할 수 있습니다.`;
+          roomTitleWrapper.classList.remove("hidden");
           regenBtn.classList.remove("hidden");
           codeInput.value = generateRandomEightCharCode();
           nameInput.placeholder = `비워두면 '${state.userProfile ? state.userProfile.name : "내 이름"}' 사용`;
@@ -1900,7 +1912,8 @@
         } else {
           badge.textContent = "초대 코드 가입";
           title.textContent = "8자리 초대 코드로 그룹 가입";
-          desc.textContent = "전달받은 8자리 영문+숫자 초대 코드를 입력해 참여하세요.";
+          desc.textContent = "전달받은 8자리 초대 코드를 입력하면 방 이름이 자동으로 불러와집니다.";
+          roomTitleWrapper.classList.add("hidden");
           regenBtn.classList.add("hidden");
           codeInput.value = prefillCode || "";
           nameInput.placeholder = `비워두면 '${state.userProfile ? state.userProfile.name : "내 이름"}' 사용`;
@@ -1938,6 +1951,7 @@
 
       window.submitJoinOrCreateGroup = async function() {
         const code = document.getElementById("jcGroupCodeInput").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+        const customRoomTitle = document.getElementById("jcRoomTitleInput").value.trim();
         const customNickInGroup = document.getElementById("jcGroupNameInput").value.trim();
 
         if (code.length !== INVITE_CODE_LENGTH) {
@@ -1952,7 +1966,7 @@
         }
 
         const effectiveMemberName = customNickInGroup || (state.userProfile ? state.userProfile.name : "구성원");
-        const groupLabel = `그룹 ${code}`;
+        let resolvedGroupTitle = customRoomTitle || `모임 ${code}`;
 
         const submitBtn = document.getElementById("jcSubmitBtn");
         submitBtn.disabled = true;
@@ -1961,6 +1975,7 @@
         try {
           if (!isSandboxedPreview) {
             const groupDocRef = fbDb.collection("groups").doc(code);
+            const groupSnap = await groupDocRef.get();
             const membersSnap = await groupDocRef.collection("members").get();
             const isAlreadyMember = membersSnap.docs.some(d => d.id === state.userProfile.uid);
 
@@ -1968,15 +1983,20 @@
               showToast(`⚠️ 이 그룹은 최대 정원(${MAX_MEMBERS_PER_GROUP}명)이 가득 차서 입장할 수 없습니다.`);
               return;
             }
+
+            if (groupSnap.exists && groupSnap.data().groupName) {
+              resolvedGroupTitle = customRoomTitle || groupSnap.data().groupName;
+            }
           }
 
           const now = Date.now();
           if (existingIdx >= 0) {
+            state.joinedGroups[existingIdx].name = resolvedGroupTitle;
             state.joinedGroups[existingIdx].displayNameInGroup = effectiveMemberName;
           } else {
             state.joinedGroups.push({
               code,
-              name: groupLabel,
+              name: resolvedGroupTitle,
               displayNameInGroup: effectiveMemberName,
               joinedAt: now,
               memberCount: 1
@@ -1991,9 +2011,12 @@
             if (!groupSnap.exists) {
               await groupDocRef.set({
                 code,
+                groupName: resolvedGroupTitle,
                 hadMultipleMembers: false,
                 createdAt: firebase.firestore.FieldValue.serverTimestamp()
               });
+            } else if (customRoomTitle) {
+              await groupDocRef.set({ groupName: customRoomTitle }, { merge: true });
             }
 
             await groupDocRef.collection("members").doc(uid).set({
@@ -2018,7 +2041,7 @@
 
             await fbDb.collection("userGroups").doc(uid).collection("groups").doc(code).set({
               code,
-              name: groupLabel,
+              name: resolvedGroupTitle,
               displayNameInGroup: effectiveMemberName,
               joinedAt: now
             }, { merge: true });
@@ -2185,7 +2208,7 @@
         updateUnreadBadge();
         updateFlagVisibilityButtonUI();
 
-        const groupMeta = state.joinedGroups.find(g => g.code === groupCode) || { code: groupCode, name: `그룹 ${groupCode}`, joinedAt: Date.now() };
+        const groupMeta = state.joinedGroups.find(g => g.code === groupCode) || { code: groupCode, name: `모임 ${groupCode}`, joinedAt: Date.now() };
 
         document.getElementById("authScreen").classList.add("hidden");
         document.getElementById("hubScreen").classList.add("hidden");
@@ -2231,6 +2254,13 @@
           const groupSnap = await groupDocRef.get();
           if (groupSnap.exists) {
             state.hadMultipleMembers = Boolean(groupSnap.data().hadMultipleMembers);
+            if (groupSnap.data().groupName) {
+              groupMeta.name = groupSnap.data().groupName;
+              document.getElementById("activeGroupTitleLabel").textContent = groupMeta.name;
+              document.getElementById("chatDrawerGroupTitle").textContent = `${groupMeta.name} 대화 기록`;
+              saveJoinedGroups();
+              renderMapTopGroupFilterBar();
+            }
           }
 
           await myMemberRef.set({
@@ -2247,8 +2277,18 @@
           }, { merge: true });
 
           state.unsubGroupMeta = groupDocRef.onSnapshot((snap) => {
-            if (snap.exists && snap.data().hadMultipleMembers) {
-              state.hadMultipleMembers = true;
+            if (snap.exists) {
+              const data = snap.data();
+              if (data.hadMultipleMembers) {
+                state.hadMultipleMembers = true;
+              }
+              if (data.groupName && data.groupName !== groupMeta.name) {
+                groupMeta.name = data.groupName;
+                document.getElementById("activeGroupTitleLabel").textContent = data.groupName;
+                document.getElementById("chatDrawerGroupTitle").textContent = `${data.groupName} 대화 기록`;
+                saveJoinedGroups();
+                renderMapTopGroupFilterBar();
+              }
             }
           });
 
@@ -2280,7 +2320,6 @@
             renderAllMapPinsAndBubbles();
           });
 
-          // 집결지 깃발 실시간 구독
           state.unsubFlags = groupDocRef.collection("flags").orderBy("createdAt", "asc").onSnapshot((snapshot) => {
             if (state.activeGroupCode !== groupCode) return;
             const flagList = [];
@@ -2336,25 +2375,36 @@
             zoomControl: false
           });
 
-          // 국내·해외 전 세계 선명한 고해상도(Retina @2x) 글로벌 지도 타일
-          L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-            attribution: "&copy; OpenStreetMap &copy; CARTO",
-            subdomains: "abcd",
-            maxZoom: 20
-          }).addTo(state.leafletMap);
+          // API 키가 전혀 필요 없는 전 세계 오픈소스 글로벌 지도 타일 (OpenStreetMap + Esri 폴백)
+          const osmLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: "&copy; OpenStreetMap contributors",
+            maxZoom: 19
+          });
 
-          // 지도 위 길게 누르기(contextmenu)로 집결지 깃발 즉시 생성
+          const esriLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+            attribution: "Tiles &copy; Esri",
+            maxZoom: 19
+          });
+
+          osmLayer.on("tileerror", () => {
+            if (!state.leafletMap.hasLayer(esriLayer)) {
+              esriLayer.addTo(state.leafletMap);
+            }
+          });
+
+          osmLayer.addTo(state.leafletMap);
+
           state.leafletMap.on("contextmenu", (e) => {
             if (e && e.latlng) {
               openFlagCreateModalAt(e.latlng.lat, e.latlng.lng, "지도에서 직접 선택한 위치");
             }
           });
-        } else {
-          state.leafletMap.invalidateSize(true);
-          state.leafletMap.setView([lat, lng], state.leafletMap.getZoom() || 16);
         }
 
-        [100, 350, 800].forEach(delay => {
+        state.leafletMap.setView([lat, lng], state.leafletMap.getZoom() || 16);
+        state.leafletMap.invalidateSize(true);
+
+        [80, 250, 600, 1200].forEach(delay => {
           setTimeout(() => {
             if (state.leafletMap) {
               state.leafletMap.invalidateSize(true);
@@ -2484,7 +2534,6 @@
         const visibleMembers = state.members.filter(m => !state.hiddenMemberUids.has(m.uid));
         const visibleUids = new Set(visibleMembers.map(m => m.uid));
 
-        // 1. 네이버 지도 마커 동기화
         if (state.naverMap && window.naver && window.naver.maps) {
           Object.keys(state.naverMarkers).forEach(uid => {
             if (!visibleUids.has(uid)) {
@@ -2514,7 +2563,6 @@
           }
         }
 
-        // 2. 글로벌(Leaflet) 지도 마커 동기화
         if (state.leafletMap && window.L) {
           Object.keys(state.leafletMarkers).forEach(uid => {
             if (!visibleUids.has(uid)) {
@@ -2544,9 +2592,6 @@
         }
       }
 
-      // =========================================================================
-      // 집결지 깃발(🚩) 생성 · 주소 검색 · 보임/숨김 · 작성자 전용 삭제
-      // =========================================================================
       function buildFlagPinHtml(flag) {
         const flagColor = flag.color || "#e11d48";
         return `
@@ -2567,7 +2612,6 @@
         const visibleFlags = state.showAllFlags ? state.flags : [];
         const visibleIds = new Set(visibleFlags.map(f => f.id));
 
-        // 네이버 지도 깃발 마커
         if (state.naverMap && window.naver && window.naver.maps) {
           Object.keys(state.naverFlagMarkers).forEach(fid => {
             if (!visibleIds.has(fid)) {
@@ -2596,7 +2640,6 @@
           }
         }
 
-        // 글로벌(Leaflet) 지도 깃발 마커
         if (state.leafletMap && window.L) {
           Object.keys(state.leafletFlagMarkers).forEach(fid => {
             if (!visibleIds.has(fid)) {
