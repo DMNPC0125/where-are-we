@@ -447,10 +447,17 @@
             </div>
           </div>
 
-          <button type="button" onclick="openProfileEditScreen()"
-            class="shrink-0 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-bold transition">
-            프로필 수정
-          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="openNoticeModal(true)"
+              class="px-2.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-800 border border-amber-200 text-xs font-bold transition flex items-center gap-1">
+              <span>📢</span>
+              <span>공지</span>
+            </button>
+            <button type="button" onclick="openProfileEditScreen()"
+              class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-bold transition">
+              프로필 수정
+            </button>
+          </div>
         </div>
       </header>
 
@@ -537,17 +544,21 @@
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="openNoticeModal(true)"
-              class="px-2.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-800 border border-amber-200 text-xs font-bold transition flex items-center gap-1">
-              <span>📢</span>
-              <span>공지</span>
+            <button type="button" onclick="openInviteModal()"
+              class="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-700 border border-blue-200 text-xs font-bold transition flex items-center gap-1">
+              <span>👥</span>
+              <span>초대</span>
             </button>
-            <button type="button" onclick="openProfileEditScreen()"
-              class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-bold transition">
-              프로필 수정
+            <button type="button" onclick="openLeaveConfirmModal()"
+              class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-600 border border-rose-200 text-xs font-bold transition flex items-center gap-1">
+              <span>🚪</span>
+              <span>나가기</span>
             </button>
           </div>
         </div>
+
+        <!-- 그룹원 고유 색상 칩 & 개별 보임/숨김 필터 바 -->
+        <div id="memberQuickBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 border-t border-slate-100"></div>
       </header>
 
       <!-- 하이브리드 지도 영역 (국내: 네이버 지도 / 해외: 글로벌 지도) -->
@@ -591,6 +602,12 @@
               <span>깃발 꽂기</span>
             </button>
           </div>
+
+          <button type="button" id="wakeLockToggleBtn" onclick="toggleScreenWakeLock()" title="이동 중 위치 공유가 끊기지 않도록 화면 꺼짐 방지"
+            class="bg-white/95 backdrop-blur hover:bg-amber-50 active:scale-95 text-slate-700 px-3.5 py-2 rounded-2xl shadow-lg border border-slate-200 flex items-center gap-1.5 transition">
+            <span id="wakeLockIcon" class="text-sm">🌙</span>
+            <span id="wakeLockText" class="text-xs font-bold">화면 자동</span>
+          </button>
 
           <button type="button" onclick="refreshMyGpsPrecision()" title="내 현재 위치 정밀 새로고침"
             class="bg-white/95 backdrop-blur hover:bg-blue-50 active:scale-95 text-blue-600 px-3.5 py-2.5 rounded-2xl shadow-lg border border-slate-200 flex items-center gap-1.5 transition">
@@ -971,9 +988,9 @@
           </div>
 
           <div class="p-3 rounded-2xl bg-rose-50/70 border border-rose-100">
-            <p class="font-extrabold text-rose-900 mb-1">3. 집결지 깃발(🚩) 공유 & 표시/숨김 필터</p>
+            <p class="font-extrabold text-rose-900 mb-1">3. 집결지 깃발(🚩) 공유 & 화면 유지 기능</p>
             <p class="text-[11px] text-slate-700">
-              지도를 길게 누르거나 <strong>[🚩 깃발 꽂기]</strong>(주소 검색·지도 직접 선택)로 <strong>인당 최대 3개</strong>까지 집결지를 공유할 수 있습니다. 깃발 삭제는 작성자만 가능하며, 상단 칩에서 멤버·깃발을 자유롭게 숨기거나 다시 볼 수 있습니다.
+              지도를 길게 누르거나 <strong>[🚩 깃발 꽂기]</strong>로 <strong>인당 최대 3개</strong>까지 집결지를 공유할 수 있습니다. 이동 중에는 우측 하단 <strong>[🌙 화면 자동 → ☀️ 화면 켜짐]</strong>을 눌러 위치 공유를 계속 유지할 수 있습니다.
             </p>
           </div>
 
@@ -1221,13 +1238,17 @@
         initialCentered: false,
         pendingInviteCode: "",
         isHandlingAuthAction: false,
-        currentModalMode: "create"
+        currentModalMode: "create",
+        wakeLockSentinel: null,
+        wakeLockEnabled: false
       };
 
+      // 대한민국 영토 좌표 판별
       function isInsideSouthKorea(lat, lng) {
         return lat >= 33.0 && lat <= 38.9 && lng >= 124.5 && lng <= 132.0;
       }
 
+      // 그룹원별 고유 10색 배정
       function getMemberAssignedColor(member) {
         if (!member) return MEMBER_DISTINCT_COLORS[0];
         const sorted = [...state.members].sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
@@ -1236,39 +1257,98 @@
           return MEMBER_DISTINCT_COLORS[idx % MEMBER_DISTINCT_COLORS.length];
         }
         let hash = 0;
-        const s = String(member.uid || member.name || "");
-        for (let i = 0; i < s.length; i++) {
-          hash = (hash * 31 + s.charCodeAt(i)) >>> 0;
+        const uidStr = String(member.uid || "");
+        for (let i = 0; i < uidStr.length; i++) {
+          hash = (hash * 31 + uidStr.charCodeAt(i)) >>> 0;
         }
         return MEMBER_DISTINCT_COLORS[hash % MEMBER_DISTINCT_COLORS.length];
       }
 
-      window.__onNaverMapReady = function() {
-        if (state.activeGroupCode && !state.manualEngineLocked && isInsideSouthKorea(state.lastCenterLat, state.lastCenterLng)) {
-          switchHybridMapEngine("naver", state.lastCenterLat, state.lastCenterLng);
+      // 하이브리드 지도 엔진 전환 (국내: 네이버 / 해외: 글로벌 Leaflet)
+      function updateMapEngineToggleBtnUI() {
+        const btn = document.getElementById("mapEngineToggleBtn");
+        if (!btn) return;
+        if (state.activeMapEngine === "naver") {
+          btn.textContent = "🇰🇷 네이버";
+          btn.className = "shrink-0 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 active:scale-95 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold transition";
+        } else {
+          btn.textContent = "🌏 글로벌";
+          btn.className = "shrink-0 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-700 border border-indigo-200 text-[11px] font-extrabold transition";
         }
-      };
+      }
 
-      window.__onNaverMapUnavailable = function() {
-        if (state.activeGroupCode) {
-          switchHybridMapEngine("global", state.lastCenterLat, state.lastCenterLng);
+      function switchHybridMapEngine(engine, lat, lng) {
+        const targetLat = typeof lat === "number" ? lat : state.lastCenterLat;
+        const targetLng = typeof lng === "number" ? lng : state.lastCenterLng;
+        const canUseNaver = !isSandboxedPreview &&
+          window.__naverMapSdkState &&
+          window.__naverMapSdkState.loaded &&
+          !window.__naverMapSdkState.authFailed &&
+          window.naver &&
+          window.naver.maps;
+
+        const finalEngine = (engine === "naver" && canUseNaver) ? "naver" : "global";
+        state.activeMapEngine = finalEngine;
+        updateMapEngineToggleBtnUI();
+
+        const naverDiv = document.getElementById("naverMapContainer");
+        const leafletDiv = document.getElementById("leafletMap");
+
+        if (finalEngine === "naver") {
+          if (naverDiv) {
+            naverDiv.style.display = "block";
+            naverDiv.style.visibility = "visible";
+          }
+          if (leafletDiv) {
+            leafletDiv.style.display = "none";
+            leafletDiv.style.visibility = "hidden";
+          }
+          initOrRefreshNaverMap(targetLat, targetLng);
+        } else {
+          if (naverDiv) {
+            naverDiv.style.display = "none";
+            naverDiv.style.visibility = "hidden";
+          }
+          if (leafletDiv) {
+            leafletDiv.style.display = "block";
+            leafletDiv.style.visibility = "visible";
+          }
+          initOrRefreshLeafletMap(targetLat, targetLng);
         }
-      };
+      }
 
       window.toggleMapEngineManual = function() {
-        state.manualEngineLocked = true;
         const center = getCurrentMapCenter();
-        const nextEngine = state.activeMapEngine === "naver" ? "global" : "naver";
-        if (nextEngine === "naver" && (!window.naver || !window.naver.maps || window.__naverMapSdkState.authFailed)) {
-          showToast("⚠️ 네이버 지도는 도메인 승인 후 사용 가능합니다. 글로벌 지도를 유지합니다.");
-          return;
+        if (state.activeMapEngine === "naver") {
+          state.manualEngineLocked = true;
+          switchHybridMapEngine("global", center.lat, center.lng);
+          showToast("🌏 해외/글로벌 지도로 전환했습니다.");
+        } else {
+          const canUseNaver = !isSandboxedPreview &&
+            window.__naverMapSdkState &&
+            window.__naverMapSdkState.loaded &&
+            !window.__naverMapSdkState.authFailed;
+          if (!canUseNaver) {
+            showToast("⚠️ 현재 환경에서는 글로벌 지도가 기본 제공됩니다.");
+            return;
+          }
+          state.manualEngineLocked = false;
+          switchHybridMapEngine("naver", center.lat, center.lng);
+          showToast("🇰🇷 국내 네이버 지도로 전환했습니다.");
         }
-        switchHybridMapEngine(nextEngine, center.lat, center.lng);
-        showToast(nextEngine === "naver" ? "🇰🇷 국내 네이버 지도로 전환했습니다." : "🌏 해외 글로벌 지도로 전환했습니다.");
       };
 
-      function getCurrentMapCenter() {
+      function setHybridMapCenter(lat, lng, zoom = 16) {
         if (state.activeMapEngine === "naver" && state.naverMap && window.naver && window.naver.maps) {
+          state.naverMap.setCenter(new naver.maps.LatLng(lat, lng));
+          if (zoom) state.naverMap.setZoom(zoom);
+        } else if (state.leafletMap) {
+          state.leafletMap.setView([lat, lng], zoom || state.leafletMap.getZoom() || 16);
+        }
+      }
+
+      function getCurrentMapCenter() {
+        if (state.activeMapEngine === "naver" && state.naverMap) {
           const c = state.naverMap.getCenter();
           return { lat: c.lat(), lng: c.lng() };
         }
@@ -1279,84 +1359,115 @@
         return { lat: state.lastCenterLat, lng: state.lastCenterLng };
       }
 
-      function setHybridMapCenter(lat, lng, zoom) {
-        if (state.activeMapEngine === "naver" && state.naverMap && window.naver && window.naver.maps) {
-          state.naverMap.setCenter(new naver.maps.LatLng(lat, lng));
-          if (zoom) state.naverMap.setZoom(zoom);
-        }
-        if (state.leafletMap) {
-          state.leafletMap.setView([lat, lng], zoom || state.leafletMap.getZoom() || 16);
-        }
-      }
+      function initOrRefreshNaverMap(lat, lng) {
+        const container = document.getElementById("naverMapContainer");
+        if (!container || !window.naver || !window.naver.maps) return;
 
-      function switchHybridMapEngine(targetEngine, centerLat, centerLng) {
-        const naverAvailable = Boolean(window.naver && window.naver.maps && !window.__naverMapSdkState.authFailed);
-        const resolvedEngine = (targetEngine === "naver" && naverAvailable) ? "naver" : "global";
-        state.activeMapEngine = resolvedEngine;
+        if (!state.naverMap) {
+          state.naverMap = new naver.maps.Map(container, {
+            center: new naver.maps.LatLng(lat, lng),
+            zoom: 16,
+            zoomControl: false,
+            mapDataControl: false
+          });
 
-        const naverEl = document.getElementById("naverMapContainer");
-        const leafletEl = document.getElementById("leafletMap");
-        const toggleBtn = document.getElementById("mapEngineToggleBtn");
-
-        if (resolvedEngine === "naver") {
-          naverEl.style.display = "block";
-          naverEl.style.visibility = "visible";
-          naverEl.style.zIndex = "3";
-          leafletEl.style.display = "none";
-          leafletEl.style.zIndex = "1";
-          if (toggleBtn) toggleBtn.textContent = "🇰🇷 네이버";
-
-          if (!state.naverMap) {
-            state.naverMap = new naver.maps.Map(naverEl, {
-              center: new naver.maps.LatLng(centerLat, centerLng),
-              zoom: 16,
-              zoomControl: false,
-              mapDataControl: false
-            });
-
-            naver.maps.Event.addListener(state.naverMap, "longtap", (e) => {
-              if (e && e.coord) {
-                openFlagCreateModalAt(e.coord.lat(), e.coord.lng(), "지도에서 직접 선택한 위치");
-              }
-            });
-            naver.maps.Event.addListener(state.naverMap, "rightclick", (e) => {
-              if (e && e.coord) {
-                openFlagCreateModalAt(e.coord.lat(), e.coord.lng(), "지도에서 직접 선택한 위치");
-              }
-            });
-            naver.maps.Event.addListener(state.naverMap, "idle", () => {
-              if (!state.manualEngineLocked && state.naverMap) {
-                const c = state.naverMap.getCenter();
-                if (!isInsideSouthKorea(c.lat(), c.lng())) {
-                  switchHybridMapEngine("global", c.lat(), c.lng());
-                  showToast("🌏 해외 지역이 감지되어 글로벌 지도로 자동 전환되었습니다.");
-                }
-              }
-            });
-          } else {
-            naver.maps.Event.trigger(state.naverMap, "resize");
-            state.naverMap.setCenter(new naver.maps.LatLng(centerLat, centerLng));
-          }
-          [100, 350].forEach(d => setTimeout(() => {
-            if (state.naverMap) naver.maps.Event.trigger(state.naverMap, "resize");
-          }, d));
+          naver.maps.Event.addListener(state.naverMap, "longtap", (e) => {
+            if (e && e.coord) {
+              openFlagCreateModalAt(e.coord.lat(), e.coord.lng(), "지도에서 직접 선택한 위치");
+            }
+          });
+          naver.maps.Event.addListener(state.naverMap, "rightclick", (e) => {
+            if (e && e.coord) {
+              openFlagCreateModalAt(e.coord.lat(), e.coord.lng(), "지도에서 직접 선택한 위치");
+            }
+          });
         } else {
-          // 네이버 지도 컨테이너를 완전히 숨겨잔여 오버레이/문구 차단
-          naverEl.style.display = "none";
-          naverEl.style.visibility = "hidden";
-          naverEl.style.zIndex = "1";
-
-          leafletEl.style.display = "block";
-          leafletEl.style.visibility = "visible";
-          leafletEl.style.zIndex = "3";
-          if (toggleBtn) toggleBtn.textContent = "🌏 글로벌";
-          initOrRefreshLeafletMap(centerLat, centerLng);
+          state.naverMap.setCenter(new naver.maps.LatLng(lat, lng));
+          naver.maps.Event.trigger(state.naverMap, "resize");
         }
 
         renderAllMapPinsAndBubbles();
         renderAllFlagMarkers();
       }
 
+      window.__onNaverMapReady = function() {
+        if (state.activeGroupCode && !state.manualEngineLocked && isInsideSouthKorea(state.lastCenterLat, state.lastCenterLng)) {
+          switchHybridMapEngine("naver", state.lastCenterLat, state.lastCenterLng);
+        }
+      };
+
+      window.__onNaverMapUnavailable = function() {
+        if (state.activeGroupCode && state.activeMapEngine === "naver") {
+          const center = getCurrentMapCenter();
+          switchHybridMapEngine("global", center.lat, center.lng);
+        }
+      };
+
+      // 화면 꺼짐 방지(Wake Lock)
+      function updateWakeLockButtonUI() {
+        const btn = document.getElementById("wakeLockToggleBtn");
+        const iconEl = document.getElementById("wakeLockIcon");
+        const textEl = document.getElementById("wakeLockText");
+        if (!btn || !iconEl || !textEl) return;
+
+        if (state.wakeLockEnabled) {
+          btn.className = "bg-amber-500 hover:bg-amber-600 active:scale-95 text-white px-3.5 py-2 rounded-2xl shadow-lg border border-amber-400 flex items-center gap-1.5 transition";
+          iconEl.textContent = "☀️";
+          textEl.textContent = "화면 켜짐";
+        } else {
+          btn.className = "bg-white/95 backdrop-blur hover:bg-amber-50 active:scale-95 text-slate-700 px-3.5 py-2 rounded-2xl shadow-lg border border-slate-200 flex items-center gap-1.5 transition";
+          iconEl.textContent = "🌙";
+          textEl.textContent = "화면 자동";
+        }
+      }
+
+      async function acquireScreenWakeLock(silent = false) {
+        if (!("wakeLock" in navigator)) {
+          if (!silent) showToast("⚠️ 현재 브라우저에서는 화면 꺼짐 방지 기능을 지원하지 않습니다.");
+          return false;
+        }
+        try {
+          state.wakeLockSentinel = await navigator.wakeLock.request("screen");
+          state.wakeLockEnabled = true;
+          updateWakeLockButtonUI();
+          state.wakeLockSentinel.addEventListener("release", () => {
+            state.wakeLockSentinel = null;
+          });
+          if (!silent) showToast("☀️ 화면 꺼짐 방지가 켜졌습니다. 이동 중 위치 공유가 유지됩니다.");
+          return true;
+        } catch (err) {
+          state.wakeLockEnabled = false;
+          updateWakeLockButtonUI();
+          if (!silent) showToast("⚠️ 절전 모드 등 기기 설정으로 화면 유지가 제한되었습니다.");
+          return false;
+        }
+      }
+
+      async function releaseScreenWakeLock(silent = false) {
+        state.wakeLockEnabled = false;
+        if (state.wakeLockSentinel) {
+          try { await state.wakeLockSentinel.release(); } catch (e) {}
+          state.wakeLockSentinel = null;
+        }
+        updateWakeLockButtonUI();
+        if (!silent) showToast("🌙 화면 꺼짐 방지를 해제했습니다.");
+      }
+
+      window.toggleScreenWakeLock = async function() {
+        if (state.wakeLockEnabled) {
+          await releaseScreenWakeLock(false);
+        } else {
+          await acquireScreenWakeLock(false);
+        }
+      };
+
+      document.addEventListener("visibilitychange", async () => {
+        if (document.visibilityState === "visible" && state.wakeLockEnabled && !state.wakeLockSentinel) {
+          await acquireScreenWakeLock(true);
+        }
+      });
+
+      // 갤러리 얼굴 사진 크롭 로직
       const cropState = {
         img: null,
         scale: 1,
@@ -1370,6 +1481,7 @@
 
       window.triggerGalleryPicker = function() {
         const input = document.getElementById("galleryPhotoInput");
+        if (!input) return;
         input.value = "";
         input.click();
       };
@@ -1461,6 +1573,7 @@
         canvas.addEventListener("mousedown", onStart);
         window.addEventListener("mousemove", onMove);
         window.addEventListener("mouseup", onEnd);
+
         canvas.addEventListener("touchstart", onStart, { passive: false });
         canvas.addEventListener("touchmove", onMove, { passive: false });
         canvas.addEventListener("touchend", onEnd);
@@ -1513,14 +1626,17 @@
         const previewCard = document.getElementById("customFacePreviewCard");
         const previewImg = document.getElementById("customFacePreviewImg");
 
-        if (state.customFaceDataUrl) {
-          previewCard.classList.remove("hidden");
-          previewImg.src = state.customFaceDataUrl;
-        } else {
-          previewCard.classList.add("hidden");
+        if (previewCard && previewImg) {
+          if (state.customFaceDataUrl) {
+            previewCard.classList.remove("hidden");
+            previewImg.src = state.customFaceDataUrl;
+          } else {
+            previewCard.classList.add("hidden");
+          }
         }
 
         const grid = document.getElementById("avatarSelectorGrid");
+        if (!grid) return;
         grid.innerHTML = PROFILE_TYPES.map(p => {
           const isSelected = !state.customFaceDataUrl && p.id === state.selectedProfileId;
           return `
@@ -1543,53 +1659,22 @@
         renderProfileSetupAvatarUI();
       };
 
+      // 소셜 로그인 공급자 판별
       function detectProviderInfo(user) {
-        const providers = (user && user.providerData) || [];
-        const hasKakao = providers.some(p => p && String(p.providerId).includes("kakao"));
-        const hasGoogle = providers.some(p => p && p.providerId === "google.com");
-
+        if (!user) return { provider: "google", label: "계정 연동됨" };
+        const providerData = Array.isArray(user.providerData) ? user.providerData : [];
+        const hasKakao = providerData.some(p => p && p.providerId && p.providerId.includes("kakao"));
         if (hasKakao) {
           return {
             provider: "kakao",
-            label: user.email || user.displayName || "카카오계정 연동됨",
-            icon: "💬"
-          };
-        }
-        if (hasGoogle) {
-          return {
-            provider: "google",
-            label: user.email || user.displayName || "Google 계정 연동됨",
-            icon: "🇬"
+            label: user.email || user.displayName || "카카오계정 연동됨"
           };
         }
         return {
-          provider: "social",
-          label: user.email || user.displayName || "소셜 계정 인증됨",
-          icon: "✅"
+          provider: "google",
+          label: user.email || user.displayName || "Google 계정 연동됨"
         };
       }
-
-      fbAuth.getRedirectResult().then((result) => {
-        if (result && result.user) {
-          const info = detectProviderInfo(result.user);
-          state.isAccountVerified = true;
-          state.firebaseUid = result.user.uid;
-          state.authProviderLabel = info.provider;
-          state.accountIdentifierText = info.label;
-          const nameInput = document.getElementById("regName");
-          if (nameInput && !nameInput.value.trim() && result.user.displayName) {
-            nameInput.value = result.user.displayName.slice(0, 12);
-          }
-          updateSocialAuthUI();
-        }
-      }).catch((err) => {
-        if (err && err.code) {
-          const statusEl = document.getElementById("socialAuthStatus");
-          if (statusEl) {
-            statusEl.innerHTML = `<span class="text-rose-600 font-bold">로그인 안내: ${escapeHtml(err.message)}</span>`;
-          }
-        }
-      });
 
       fbAuth.onAuthStateChanged(async (user) => {
         try {
@@ -1918,7 +2003,6 @@
                   memberCount: allMembersSnap.size
                 });
               } else if (allMembersSnap.size > 0 && allMembersSnap.size < MAX_MEMBERS_PER_GROUP) {
-                // 앱 업데이트/새로고침 중 일시 누락된 경우 자동 복구 (직접 나가기 전까지 유지)
                 const joinedAt = meta.joinedAt || Date.now();
                 await fbDb.collection("groups").doc(code).collection("members").doc(state.userProfile.uid).set({
                   uid: state.userProfile.uid,
@@ -1944,7 +2028,6 @@
                   memberCount: allMembersSnap.size + 1
                 });
               } else {
-                // 로컬/원격 메타 정보는 유지하여 업데이트 시 튕김 방지
                 validGroups.push({
                   code,
                   name: personalGroupName,
@@ -1954,7 +2037,6 @@
                 });
               }
             } catch (innerErr) {
-              // 일시적 네트워크/토큰 갱신 지연 시에도 기존 방 목록을 절대 삭제하지 않고 보존
               validGroups.push({
                 code,
                 name: personalGroupName,
@@ -2567,7 +2649,6 @@
             zoomControl: false
           });
 
-          // API 키가 전혀 필요 없는 전 세계 오픈소스 글로벌 지도 타일 (OpenStreetMap + Esri 폴백)
           const osmLayer = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
             attribution: "&copy; OpenStreetMap contributors",
             maxZoom: 19
