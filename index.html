@@ -537,20 +537,17 @@
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="openInviteModal()"
-              class="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-700 border border-blue-200 text-xs font-bold transition flex items-center gap-1">
-              <span>👥</span>
-              <span>초대</span>
+            <button type="button" onclick="openNoticeModal(true)"
+              class="px-2.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 active:scale-95 text-amber-800 border border-amber-200 text-xs font-bold transition flex items-center gap-1">
+              <span>📢</span>
+              <span>공지</span>
             </button>
-            <button type="button" onclick="openLeaveConfirmModal()"
-              class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-600 border border-rose-200 text-xs font-bold transition flex items-center gap-1">
-              <span>🚪</span>
-              <span>나가기</span>
+            <button type="button" onclick="openProfileEditScreen()"
+              class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-bold transition">
+              프로필 수정
             </button>
           </div>
         </div>
-
-        <div id="memberQuickBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 border-t border-slate-100"></div>
       </header>
 
       <!-- 하이브리드 지도 영역 (국내: 네이버 지도 / 해외: 글로벌 지도) -->
@@ -947,6 +944,61 @@
       </div>
     </div>
 
+    <!-- [모달 J] 서비스 공지사항 및 핵심 기능 이용 가이드 모달 -->
+    <div id="noticeGuideModal" style="z-index: 90000;" class="hidden absolute inset-0 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-[380px] rounded-3xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[88%]">
+        <div class="px-5 pt-5 pb-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-between shrink-0">
+          <div>
+            <span class="inline-block px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-extrabold tracking-wide">공지사항 & 이용 가이드</span>
+            <h3 class="text-base font-extrabold mt-1">📍 「우리어디야」 핵심 기능 안내</h3>
+          </div>
+          <button type="button" onclick="closeNoticeModal(false)" class="p-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-sm font-bold">✕</button>
+        </div>
+
+        <div class="p-4 overflow-y-auto space-y-2.5 text-xs text-slate-700 leading-relaxed">
+          <div class="p-3 rounded-2xl bg-blue-50/70 border border-blue-100">
+            <p class="font-extrabold text-blue-900 mb-1">1. 멀티 그룹 & 나만의 그룹 이름 설정</p>
+            <p class="text-[11px] text-slate-700">
+              계정당 <strong>최대 3개 그룹</strong>에 동시에 참여할 수 있으며, 그룹당 <strong>최대 10명</strong>까지 함께할 수 있습니다. 각 그룹 이름은 <strong>내 기기에서만 개별 수정(✏️)</strong>할 수 있습니다.
+            </p>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-indigo-50/70 border border-indigo-100">
+            <p class="font-extrabold text-indigo-900 mb-1">2. 국내·해외 하이브리드 지도 & 1분 말풍선</p>
+            <p class="text-[11px] text-slate-700">
+              한국에서는 선명한 <strong>네이버 지도</strong>, 해외에서는 <strong>글로벌 지도</strong>로 자동 전환됩니다. 전송한 말풍선은 지도 위에서 <strong>1분간 표시 후 자동 소멸</strong>되며, 전체 대화는 채팅창에 보관됩니다.
+            </p>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-rose-50/70 border border-rose-100">
+            <p class="font-extrabold text-rose-900 mb-1">3. 집결지 깃발(🚩) 공유 & 표시/숨김 필터</p>
+            <p class="text-[11px] text-slate-700">
+              지도를 길게 누르거나 <strong>[🚩 깃발 꽂기]</strong>(주소 검색·지도 직접 선택)로 <strong>인당 최대 3개</strong>까지 집결지를 공유할 수 있습니다. 깃발 삭제는 작성자만 가능하며, 상단 칩에서 멤버·깃발을 자유롭게 숨기거나 다시 볼 수 있습니다.
+            </p>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-amber-50/80 border border-amber-200/80">
+            <p class="font-extrabold text-amber-900 mb-1">⚠️ 꼭 알아두세요!</p>
+            <ul class="list-disc pl-4 space-y-1 text-[11px] text-amber-950">
+              <li>위치 공유를 중단하려면 해당 그룹 상단의 <strong>[🚪 나가기]</strong>를 눌러주세요.</li>
+              <li>그룹에 <strong>1명만 남게 되면</strong> 개인정보 보호를 위해 그룹과 위치·대화 기록이 자동 해제됩니다.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="p-3.5 bg-slate-50 border-t border-slate-200 grid grid-cols-2 gap-2 shrink-0">
+          <button type="button" onclick="closeNoticeModal(true)"
+            class="py-3 rounded-2xl bg-white hover:bg-slate-100 active:scale-95 text-slate-600 border border-slate-300 font-bold text-xs transition">
+            오늘 하루 안 보기
+          </button>
+          <button type="button" onclick="closeNoticeModal(false)"
+            class="py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-sm transition">
+            확인 (닫기)
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- 상단 토스트 알림 -->
     <div id="toastBanner" class="hidden absolute top-36 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg whitespace-nowrap"></div>
 
@@ -1030,6 +1082,34 @@
       const MIN_SPLASH_DURATION_MS = 2800;
       let authCheckCompleted = false;
       let splashDismissed = false;
+      const STORAGE_KEY_NOTICE_HIDE_DATE = "where_are_we_notice_hide_date_v1";
+
+      function getTodayDateKey() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }
+
+      window.openNoticeModal = function(isManual = false) {
+        if (!isManual) {
+          try {
+            const hiddenDate = localStorage.getItem(STORAGE_KEY_NOTICE_HIDE_DATE);
+            if (hiddenDate === getTodayDateKey()) return;
+          } catch (e) {}
+        }
+        const modal = document.getElementById("noticeGuideModal");
+        if (modal) modal.classList.remove("hidden");
+      };
+
+      window.closeNoticeModal = function(hideForToday = false) {
+        if (hideForToday) {
+          try {
+            localStorage.setItem(STORAGE_KEY_NOTICE_HIDE_DATE, getTodayDateKey());
+          } catch (e) {}
+          showToast("오늘 하루 동안 공지사항을 다시 띄우지 않습니다.");
+        }
+        const modal = document.getElementById("noticeGuideModal");
+        if (modal) modal.classList.add("hidden");
+      };
 
       function hideSplashElementSmoothly() {
         if (splashDismissed) return;
@@ -1040,7 +1120,10 @@
           splashEl.style.pointerEvents = "none";
           setTimeout(() => {
             splashEl.style.display = "none";
+            openNoticeModal(false);
           }, 500);
+        } else {
+          openNoticeModal(false);
         }
       }
 
@@ -1817,21 +1900,68 @@
 
           const validGroups = [];
           for (const [code, meta] of remoteMap.entries()) {
-            const memberDoc = await fbDb.collection("groups").doc(code).collection("members").doc(state.userProfile.uid).get();
-            if (memberDoc.exists) {
+            const localSaved = state.joinedGroups.find(g => g.code === code);
+            const personalGroupName = (localSaved && localSaved.name) || meta.name || `모임 ${code}`;
+            const displayNameInGroup = (localSaved && localSaved.displayNameInGroup) || meta.displayNameInGroup || state.userProfile.name;
+
+            try {
               const allMembersSnap = await fbDb.collection("groups").doc(code).collection("members").get();
-              const memberData = memberDoc.data();
-              const localSaved = state.joinedGroups.find(g => g.code === code);
-              const personalGroupName = (localSaved && localSaved.name) || meta.name || `모임 ${code}`;
+              const myMemberDoc = allMembersSnap.docs.find(d => d.id === state.userProfile.uid);
+
+              if (myMemberDoc) {
+                const memberData = myMemberDoc.data();
+                validGroups.push({
+                  code,
+                  name: personalGroupName,
+                  displayNameInGroup: memberData.name || displayNameInGroup,
+                  joinedAt: memberData.joinedAt || meta.joinedAt || Date.now(),
+                  memberCount: allMembersSnap.size
+                });
+              } else if (allMembersSnap.size > 0 && allMembersSnap.size < MAX_MEMBERS_PER_GROUP) {
+                // 앱 업데이트/새로고침 중 일시 누락된 경우 자동 복구 (직접 나가기 전까지 유지)
+                const joinedAt = meta.joinedAt || Date.now();
+                await fbDb.collection("groups").doc(code).collection("members").doc(state.userProfile.uid).set({
+                  uid: state.userProfile.uid,
+                  name: displayNameInGroup,
+                  provider: state.authProviderLabel,
+                  accountLabel: state.accountIdentifierText,
+                  profileId: state.userProfile.profileId,
+                  profileLabel: state.userProfile.profileLabel,
+                  emoji: state.userProfile.emoji,
+                  color: state.userProfile.color,
+                  customFaceDataUrl: state.userProfile.customFaceDataUrl || "",
+                  lat: state.lastCenterLat,
+                  lng: state.lastCenterLng,
+                  joinedAt,
+                  updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+
+                validGroups.push({
+                  code,
+                  name: personalGroupName,
+                  displayNameInGroup,
+                  joinedAt,
+                  memberCount: allMembersSnap.size + 1
+                });
+              } else {
+                // 로컬/원격 메타 정보는 유지하여 업데이트 시 튕김 방지
+                validGroups.push({
+                  code,
+                  name: personalGroupName,
+                  displayNameInGroup,
+                  joinedAt: meta.joinedAt || Date.now(),
+                  memberCount: Math.max(1, allMembersSnap.size)
+                });
+              }
+            } catch (innerErr) {
+              // 일시적 네트워크/토큰 갱신 지연 시에도 기존 방 목록을 절대 삭제하지 않고 보존
               validGroups.push({
                 code,
                 name: personalGroupName,
-                displayNameInGroup: memberData.name || meta.displayNameInGroup || state.userProfile.name,
-                joinedAt: memberData.joinedAt || meta.joinedAt || Date.now(),
-                memberCount: allMembersSnap.size
+                displayNameInGroup,
+                joinedAt: meta.joinedAt || Date.now(),
+                memberCount: (localSaved && localSaved.memberCount) || 1
               });
-            } else {
-              await fbDb.collection("userGroups").doc(state.userProfile.uid).collection("groups").doc(code).delete().catch(() => {});
             }
           }
 
