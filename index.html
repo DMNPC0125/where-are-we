@@ -910,6 +910,12 @@
           </button>
           <button type="button" id="saveFlagSubmitBtn" onclick="submitCreateGroupFlag()"
             class="py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition">
+            🚩 깃발 공유하기
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- [모달 H] 집결지 깃발 상세 확인 & 숨김/삭제 모달 -->
     <div id="flagDetailModal" class="hidden absolute inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-[350px] rounded-3xl p-5 shadow-2xl border border-slate-100">
@@ -1060,7 +1066,7 @@
       const script = document.createElement("script");
       script.id = "naver-map-sdk-script";
       script.type = "text/javascript";
-      script.src = "https://oapi.map.naver.com/openapi/v3/maps.js?" + paramName + "=q6n4jxsgmy";
+      script.src = "https://oapi.map.naver.com/openapi/v3/maps.js?" + paramName + "=q6n4jxsgmy&submodules=geocoder";
       script.onload = function() {
         if (window.naver && window.naver.maps && !window.__naverMapSdkState.authFailed) {
           window.__naverMapSdkState.loaded = true;
@@ -3131,22 +3137,50 @@
           const mergedResults = [];
           const seenKeys = new Set();
 
-          const pushUniquePlace = (title, fullAddress, lat, lng, isKorea) => {
+          const pushUniquePlace = (title, fullAddress, lat, lng, isKorea, priority = 0) => {
             if (Number.isNaN(lat) || Number.isNaN(lng)) return;
             const key = `${lat.toFixed(4)}_${lng.toFixed(4)}_${title}`;
             if (seenKeys.has(key)) return;
             seenKeys.add(key);
-            mergedResults.push({ title, fullAddress, lat, lng, isKorea });
+            mergedResults.push({ title, fullAddress, lat, lng, isKorea, priority });
           };
 
-          // 1) OpenStreetMap Nominatim 한국어 상세 주소·지번·도로명 검색 + 2) Photon(Komoot) POI 장소 검색 병렬 실행
+          // 0) 네이버 지오코더 공식 API (국내 도로명 주소 · 옛날 지번 주소 · 동/리 번지 정밀 검색)
+          const naverGeocodePromise = new Promise((resolve) => {
+            if (window.naver && window.naver.maps && naver.maps.Service && typeof naver.maps.Service.geocode === "function") {
+              naver.maps.Service.geocode({ query }, (status, response) => {
+                if (status === naver.maps.Service.Status.OK && response && response.v2 && Array.isArray(response.v2.addresses)) {
+                  resolve(response.v2.addresses);
+                } else {
+                  resolve([]);
+                }
+              });
+            } else {
+              resolve([]);
+            }
+          });
+
+          // 1) OpenStreetMap Nominatim 한국어 상세 주소 + 2) Photon(Komoot) POI 장소 검색 병렬 실행
           const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=ko&q=${encodeURIComponent(query)}`;
           const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=8&lat=${center.lat}&lon=${center.lng}`;
 
-          const [nomRes, phoRes] = await Promise.allSettled([
+          const [naverRes, nomRes, phoRes] = await Promise.allSettled([
+            naverGeocodePromise,
             fetch(nominatimUrl).then(r => r.json()),
             fetch(photonUrl).then(r => r.json())
           ]);
+
+          if (naverRes.status === "fulfilled" && Array.isArray(naverRes.value)) {
+            naverRes.value.forEach(addr => {
+              const lat = parseFloat(addr.y);
+              const lng = parseFloat(addr.x);
+              const road = addr.roadAddress || "";
+              const jibun = addr.jibunAddress || "";
+              const title = road || jibun || query;
+              const fullAddress = (road && jibun && road !== jibun) ? `${road} (지번: ${jibun})` : (road || jibun || query);
+              pushUniquePlace(title, fullAddress, lat, lng, true, 10);
+            });
+          }
 
           if (nomRes.status === "fulfilled" && Array.isArray(nomRes.value)) {
             nomRes.value.forEach(item => {
@@ -3155,7 +3189,7 @@
               const parts = String(item.display_name || "").split(",").map(s => s.trim()).filter(Boolean);
               const title = item.name || parts[0] || query;
               const cleanAddr = parts.slice().reverse().join(" ");
-              pushUniquePlace(title, cleanAddr || item.display_name, lat, lng, isInsideSouthKorea(lat, lng));
+              pushUniquePlace(title, cleanAddr || item.display_name, lat, lng, isInsideSouthKorea(lat, lng), 5);
             });
           }
 
@@ -3169,16 +3203,16 @@
               const title = props.name || props.street || query;
               const addrParts = [props.country, props.state, props.city, props.district, props.street, props.housenumber].filter(Boolean);
               const fullAddress = addrParts.join(" ") || title;
-              pushUniquePlace(title, fullAddress, lat, lng, isInsideSouthKorea(lat, lng));
+              pushUniquePlace(title, fullAddress, lat, lng, isInsideSouthKorea(lat, lng), 3);
             });
           }
 
-          // 국내 검색 결과를 최상단으로 우선 정렬
-          mergedResults.sort((a, b) => Number(b.isKorea) - Number(a.isKorea));
+          // 국내 검색 결과 및 정밀 지오코더 결과를 최상단으로 우선 정렬
+          mergedResults.sort((a, b) => (Number(b.isKorea) - Number(a.isKorea)) || (b.priority - a.priority));
           const finalResults = mergedResults.slice(0, 8);
 
           if (finalResults.length === 0) {
-            listEl.innerHTML = `<div class="p-2.5 text-slate-500">검색 결과가 없습니다. 역 이름, 건물명 또는 도로명 주소를 입력해 보세요.</div>`;
+            listEl.innerHTML = `<div class="p-2.5 text-slate-500">검색 결과가 없습니다. 역 이름, 건물명, 도로명 또는 지번 주소를 입력해 보세요.</div>`;
             listEl.classList.remove("hidden");
             return;
           }
@@ -3192,6 +3226,17 @@
             </button>
           `).join("");
           listEl.classList.remove("hidden");
+
+          // 첫 번째 검색 결과가 있으면 모달 뒤의 지도 위치도 즉시 이동해 미리보기 제공
+          if (finalResults.length > 0) {
+            const top = finalResults[0];
+            if (!state.manualEngineLocked) {
+              const preferred = isInsideSouthKorea(top.lat, top.lng) ? "naver" : "global";
+              switchHybridMapEngine(preferred, top.lat, top.lng);
+            } else {
+              setHybridMapCenter(top.lat, top.lng, 16);
+            }
+          }
         } catch (err) {
           showToast("주소 검색 중 오류가 발생했습니다.");
         } finally {
