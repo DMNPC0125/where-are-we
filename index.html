@@ -198,11 +198,26 @@
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* 가로 모드(Landscape) 및 태블릿 화면 대응 슬림 바 스타일 */
+    @media (orientation: landscape) and (max-height: 540px) {
+      #mapScreen header {
+        padding-top: 0.35rem;
+        padding-bottom: 0.35rem;
+      }
+      #mapScreen footer {
+        padding-top: 0.35rem;
+        padding-bottom: 0.45rem;
+      }
+      #quickPhraseBar {
+        display: none;
+      }
+    }
   </style>
 </head>
-<body class="bg-slate-900 min-h-screen flex items-center justify-center p-0 sm:p-4">
+<body class="bg-slate-900 w-full h-[100dvh] m-0 p-0 overflow-hidden flex items-center justify-center">
 
-  <div id="appShell" class="relative w-full max-w-[430px] h-[100dvh] sm:h-[860px] bg-slate-100 sm:rounded-[38px] sm:border-[8px] sm:border-slate-800 shadow-2xl overflow-hidden flex flex-col">
+  <div id="appShell" class="relative w-full h-[100dvh] bg-slate-100 overflow-hidden flex flex-col">
 
     <!-- [0단계] 애니메이션 스플래시 인트로 화면 -->
     <div id="splashOverlay" style="z-index: 99999;" class="absolute inset-0 bg-[#EFF6FF] flex flex-col justify-between transition-opacity duration-500">
@@ -306,7 +321,7 @@
 
     <!-- [1단계 화면] 소셜 계정(Google · 카카오) 로그인 및 내 프로필 설정 -->
     <section id="authScreen" class="absolute inset-0 z-50 bg-white flex flex-col overflow-y-auto overflow-x-hidden">
-      <div class="p-4 sm:p-6 pt-6 sm:pt-8 pb-8 flex-1 flex flex-col justify-between">
+      <div class="w-full max-w-xl mx-auto p-4 sm:p-6 pt-6 sm:pt-8 pb-8 flex-1 flex flex-col justify-between">
         <div>
           <div class="flex items-center justify-between gap-2 mb-4">
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-600 text-xs font-bold border border-blue-100">
@@ -430,8 +445,8 @@
 
     <!-- [2단계 화면] 메인 페이지 (내가 속한 그룹 선택 허브) -->
     <section id="hubScreen" class="hidden absolute inset-0 z-40 bg-slate-50 flex flex-col overflow-hidden">
-      <header class="bg-white px-4 pt-5 pb-4 border-b border-slate-200/80 shadow-2xs shrink-0">
-        <div class="flex items-center justify-between gap-2">
+      <header class="bg-white px-4 pt-4 pb-3.5 border-b border-slate-200/80 shadow-2xs shrink-0">
+        <div class="w-full max-w-3xl mx-auto flex items-center justify-between gap-2">
           <div class="flex items-center gap-3 min-w-0">
             <div id="hubMyAvatarBox" class="w-12 h-12 rounded-full bg-blue-50 border-2 border-blue-600 flex items-center justify-center text-2xl overflow-hidden shrink-0 shadow-2xs">
               👨
@@ -461,40 +476,42 @@
         </div>
       </header>
 
-      <div class="flex-1 overflow-y-auto p-4 space-y-4">
-        <div class="p-3 rounded-2xl bg-blue-50/90 border border-blue-200/80 flex items-start gap-2.5">
-          <span class="text-base shrink-0 mt-0.5">📡</span>
-          <p class="text-[11px] text-blue-900 leading-relaxed">
-            <strong>실시간 위치 & 집결지 공유:</strong> 계정당 <strong>최대 3개 그룹</strong>에 동시에 참여할 수 있으며, 각 그룹은 <strong>최대 10명</strong>까지 함께할 수 있습니다.
-          </p>
-        </div>
+      <div class="flex-1 overflow-y-auto p-4">
+        <div class="w-full max-w-3xl mx-auto space-y-4">
+          <div class="p-3 rounded-2xl bg-blue-50/90 border border-blue-200/80 flex items-start gap-2.5">
+            <span class="text-base shrink-0 mt-0.5">📡</span>
+            <p class="text-[11px] text-blue-900 leading-relaxed">
+              <strong>실시간 위치 & 집결지 공유:</strong> 계정당 <strong>최대 3개 그룹</strong>에 동시에 참여할 수 있으며, 각 그룹은 <strong>최대 10명</strong>까지 함께할 수 있습니다.
+            </p>
+          </div>
 
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-extrabold text-slate-800">
-            내가 참여 중인 그룹 <span id="hubGroupCountBadge" class="text-blue-600 ml-1">0 / 3개</span>
-          </h3>
-          <span class="text-[11px] text-slate-400">그룹을 누르면 지도로 이동합니다</span>
-        </div>
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-slate-800">
+              내가 참여 중인 그룹 <span id="hubGroupCountBadge" class="text-blue-600 ml-1">0 / 3개</span>
+            </h3>
+            <span class="text-[11px] text-slate-400">그룹을 누르면 지도로 이동합니다</span>
+          </div>
 
-        <div id="hubGroupList" class="space-y-2.5"></div>
+          <div id="hubGroupList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
 
-        <div id="hubEmptyState" class="hidden py-10 px-4 rounded-3xl bg-white border border-dashed border-slate-300 text-center">
-          <div class="text-3xl mb-2">🗺️</div>
-          <p class="text-sm font-extrabold text-slate-800">아직 참여한 그룹이 없습니다</p>
-          <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-            아래 버튼을 눌러 새 모임·그룹을 만들거나,<br />8자리 영문+숫자 초대 코드를 입력해 참여하세요.
-          </p>
-        </div>
+          <div id="hubEmptyState" class="hidden py-10 px-4 rounded-3xl bg-white border border-dashed border-slate-300 text-center">
+            <div class="text-3xl mb-2">🗺️</div>
+            <p class="text-sm font-extrabold text-slate-800">아직 참여한 그룹이 없습니다</p>
+            <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+              아래 버튼을 눌러 새 모임·그룹을 만들거나,<br />8자리 영문+숫자 초대 코드를 입력해 참여하세요.
+            </p>
+          </div>
 
-        <div class="pt-2 pb-4 text-center">
-          <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="text-[11px] text-slate-400 hover:text-blue-600 underline">
-            개인정보처리방침 · 데이터 삭제 안내
-          </a>
+          <div class="pt-2 pb-4 text-center">
+            <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="text-[11px] text-slate-400 hover:text-blue-600 underline">
+              개인정보처리방침 · 데이터 삭제 안내
+            </a>
+          </div>
         </div>
       </div>
 
-      <footer class="bg-white p-4 pb-6 border-t border-slate-200 shrink-0">
-        <div class="grid grid-cols-2 gap-2.5">
+      <footer class="bg-white p-4 pb-5 border-t border-slate-200 shrink-0">
+        <div class="w-full max-w-3xl mx-auto grid grid-cols-2 gap-2.5">
           <button type="button" onclick="openJoinOrCreateModal('create')"
             class="py-3.5 px-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-xs shadow-md shadow-blue-600/20 flex items-center justify-center gap-1.5 transition">
             <span>➕</span>
@@ -511,63 +528,72 @@
 
     <!-- [3단계 화면] 하이브리드 지도 & 깃발 공유 화면 -->
     <div id="mapScreen" class="hidden relative flex-1 flex flex-col w-full h-full">
-      <header class="relative z-20 p-2.5 pt-3 bg-white border-b border-slate-200 shadow-xs shrink-0">
-        <div class="flex items-center gap-1.5 pb-2 border-b border-slate-100">
-          <button type="button" onclick="goToGroupHub()" title="전체 그룹 목록 보기"
-            class="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 text-xs font-extrabold flex items-center gap-1 transition">
-            <span>🏠</span>
-            <span>목록</span>
-          </button>
-          <div id="mapGroupFilterBar" class="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
-          <button type="button" id="mapEngineToggleBtn" onclick="toggleMapEngineManual()" title="국내 네이버 지도 / 해외 글로벌 지도 전환"
-            class="shrink-0 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-700 border border-indigo-200 text-[11px] font-extrabold transition">
-            🇰🇷 네이버
-          </button>
-        </div>
+      <header class="relative z-20 px-3 py-2 bg-white border-b border-slate-200 shadow-xs shrink-0">
+        <div class="w-full max-w-5xl mx-auto">
+          <div class="flex items-center gap-1.5 pb-1.5 border-b border-slate-100">
+            <button type="button" onclick="goToGroupHub()" title="전체 그룹 목록 보기"
+              class="shrink-0 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 text-xs font-extrabold flex items-center gap-1 transition">
+              <span>🏠</span>
+              <span>목록</span>
+            </button>
+            <div id="mapGroupFilterBar" class="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+            <button type="button" id="mapEngineToggleBtn" onclick="toggleMapEngineManual()" title="국내 네이버 지도 / 해외 글로벌 지도 전환"
+              class="shrink-0 px-2.5 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 active:scale-95 text-indigo-700 border border-indigo-200 text-[11px] font-extrabold transition">
+              🇰🇷 네이버
+            </button>
+          </div>
 
-        <div class="flex items-center justify-between gap-2 pt-2 pb-2">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <button type="button" onclick="openRenameGroupModal(state.activeGroupCode)" title="내 기기에 표시될 그룹명 수정"
-                class="inline-flex items-center gap-1 text-left font-extrabold text-slate-900 hover:text-blue-600 text-sm truncate transition">
-                <span id="activeGroupTitleLabel" class="truncate">우리 모임</span>
-                <span class="text-xs text-slate-400">✏️</span>
-              </button>
-              <span id="activeGroupCodeLabel" class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">A7K9M2P4</span>
-              <span id="memberCountBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
-                1/10명
-              </span>
+          <div class="flex items-center justify-between gap-2 pt-1.5 pb-1.5">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button type="button" onclick="openRenameGroupModal(state.activeGroupCode)" title="내 기기에 표시될 그룹명 수정"
+                  class="inline-flex items-center gap-1 text-left font-extrabold text-slate-900 hover:text-blue-600 text-sm truncate transition">
+                  <span id="activeGroupTitleLabel" class="truncate">우리 모임</span>
+                  <span class="text-xs text-slate-400">✏️</span>
+                </button>
+                <span id="activeGroupCodeLabel" class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">A7K9M2P4</span>
+                <!-- 모임 코드 번호 오른편에 배치된 메시지 확인 버튼 -->
+                <button type="button" onclick="openChatDrawer()"
+                  class="relative shrink-0 px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-[11px] font-extrabold flex items-center gap-1 shadow-2xs transition">
+                  <span>🗂️</span>
+                  <span>메시지 확인</span>
+                  <span id="unreadBadge" class="hidden ml-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+                </button>
+                <span id="memberCountBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                  1/10명
+                </span>
+              </div>
+              <p id="groupStatusSubtext" class="text-[11px] text-slate-500 truncate mt-0.5">
+                지도를 꾸욱 눌러 집결지 깃발(🚩) 꽂기 • 깃발 터치 시 숨김 설정
+              </p>
             </div>
-            <p id="groupStatusSubtext" class="text-[11px] text-slate-500 truncate mt-0.5">
-              지도 길게 누르기 또는 🚩 버튼으로 집결지 깃발 공유 (인당 3개)
-            </p>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="openInviteModal()"
+                class="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-700 border border-blue-200 text-xs font-bold transition flex items-center gap-1">
+                <span>👥</span>
+                <span>초대</span>
+              </button>
+              <button type="button" onclick="openLeaveConfirmModal()"
+                class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-600 border border-rose-200 text-xs font-bold transition flex items-center gap-1">
+                <span>🚪</span>
+                <span>나가기</span>
+              </button>
+            </div>
           </div>
 
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="openInviteModal()"
-              class="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-700 border border-blue-200 text-xs font-bold transition flex items-center gap-1">
-              <span>👥</span>
-              <span>초대</span>
-            </button>
-            <button type="button" onclick="openLeaveConfirmModal()"
-              class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 active:scale-95 text-rose-600 border border-rose-200 text-xs font-bold transition flex items-center gap-1">
-              <span>🚪</span>
-              <span>나가기</span>
-            </button>
-          </div>
+          <!-- 그룹원 고유 색상 칩 & 개별 보임/숨김 필터 바 -->
+          <div id="memberQuickBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1.5 border-t border-slate-100"></div>
         </div>
-
-        <!-- 그룹원 고유 색상 칩 & 개별 보임/숨김 필터 바 -->
-        <div id="memberQuickBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 border-t border-slate-100"></div>
       </header>
 
       <!-- 하이브리드 지도 영역 (국내: 네이버 지도 / 해외: 글로벌 지도) -->
-      <main class="relative flex-1 min-h-0 w-full h-full bg-[#e2e8f0] overflow-hidden">
+      <main id="mapTouchViewport" class="relative flex-1 min-h-0 w-full h-full bg-[#e2e8f0] overflow-hidden">
         <div id="naverMapContainer"></div>
         <div id="leafletMap"></div>
 
         <!-- 지도 위 깃발 위치 직접 선택 모드 안내 및 십자선 -->
-        <div id="flagPinpointOverlay" class="hidden pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-between py-6 px-4">
+        <div id="flagPinpointOverlay" class="hidden pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-between py-5 px-4">
           <div class="px-4 py-2 rounded-full bg-slate-900/95 text-white text-xs font-extrabold shadow-xl border border-white/15">
             지도를 움직여 깃발을 꽂을 위치에 맞춰주세요
           </div>
@@ -579,68 +605,49 @@
 
           <div class="pointer-events-auto flex items-center gap-2.5 bg-white/95 backdrop-blur-md p-2 rounded-2xl shadow-2xl border border-slate-200">
             <button type="button" onclick="cancelFlagPinpointMode()"
-              class="px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-extrabold transition">
+              class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-extrabold transition">
               취소
             </button>
             <button type="button" onclick="confirmPinpointCenterLocation()"
-              class="px-5 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs font-extrabold shadow-md transition">
+              class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs font-extrabold shadow-md transition">
               🚩 이 위치에 깃발 꽂기
             </button>
           </div>
         </div>
 
-        <!-- 우측 하단 플로팅 버튼 -->
-        <div id="mapFloatingControls" class="absolute right-3 bottom-4 z-20 flex flex-col items-end gap-2">
-          <div class="flex items-center gap-1.5">
-            <button type="button" id="toggleFlagsVisibilityBtn" onclick="toggleAllFlagsVisibility()" title="지도 위 모든 깃발 보임/숨김"
-              class="bg-white/95 backdrop-blur hover:bg-amber-50 active:scale-95 text-slate-800 px-3 py-2 rounded-2xl shadow-lg border border-slate-200 flex items-center gap-1 text-xs font-bold transition">
-              <span id="flagVisIcon">👁️</span>
-              <span id="flagVisText">깃발 보임 (0)</span>
-            </button>
-
-            <button type="button" onclick="openFlagCreateModal()" title="집결지 깃발 추가 (지도 선택 또는 주소 검색)"
-              class="bg-rose-600 hover:bg-rose-700 active:scale-95 text-white px-3.5 py-2 rounded-2xl shadow-lg flex items-center gap-1 text-xs font-extrabold transition">
-              <span>🚩</span>
-              <span>깃발 꽂기</span>
-            </button>
-          </div>
+        <!-- 지도 아랫편 좌측 하단 콤팩트 컨트롤 (내 위치 / 화면 자동) -->
+        <div id="mapFloatingControls" class="absolute left-3 bottom-3 z-20 flex items-center gap-1.5">
+          <button type="button" onclick="refreshMyGpsPrecision()" title="내 현재 위치 정밀 새로고침"
+            class="bg-white/90 backdrop-blur-md hover:bg-blue-50 active:scale-95 text-blue-600 px-2.5 py-1.5 rounded-full shadow-md border border-slate-200/90 flex items-center gap-1 transition">
+            <span class="text-xs">🎯</span>
+            <span class="text-[11px] font-extrabold text-slate-800">내 위치</span>
+          </button>
 
           <button type="button" id="wakeLockToggleBtn" onclick="toggleScreenWakeLock()" title="이동 중 위치 공유가 끊기지 않도록 화면 꺼짐 방지"
-            class="bg-white/95 backdrop-blur hover:bg-amber-50 active:scale-95 text-slate-700 px-3.5 py-2 rounded-2xl shadow-lg border border-slate-200 flex items-center gap-1.5 transition">
-            <span id="wakeLockIcon" class="text-sm">🌙</span>
-            <span id="wakeLockText" class="text-xs font-bold">화면 자동</span>
-          </button>
-
-          <button type="button" onclick="refreshMyGpsPrecision()" title="내 현재 위치 정밀 새로고침"
-            class="bg-white/95 backdrop-blur hover:bg-blue-50 active:scale-95 text-blue-600 px-3.5 py-2.5 rounded-2xl shadow-lg border border-slate-200 flex items-center gap-1.5 transition">
-            <span class="text-sm">🎯</span>
-            <span class="text-xs font-bold text-slate-800">내 위치</span>
-          </button>
-
-          <button type="button" onclick="openChatDrawer()"
-            class="relative bg-slate-900 hover:bg-slate-800 active:scale-95 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2 transition border border-slate-700">
-            <span class="text-base">🗂️</span>
-            <span class="text-xs font-bold tracking-tight">메시지 확인</span>
-            <span id="unreadBadge" class="hidden absolute -top-2 -right-1.5 min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center shadow">0</span>
+            class="bg-white/90 backdrop-blur-md hover:bg-amber-50 active:scale-95 text-slate-700 px-2.5 py-1.5 rounded-full shadow-md border border-slate-200/90 flex items-center gap-1 transition">
+            <span id="wakeLockIcon" class="text-xs">🌙</span>
+            <span id="wakeLockText" class="text-[11px] font-extrabold">화면 자동</span>
           </button>
         </div>
       </main>
 
-      <footer class="relative z-20 bg-white border-t border-slate-200 px-3 pt-2 pb-4 sm:pb-5 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] shrink-0">
-        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar mb-2">
-          <button type="button" onclick="sendQuickMessage('지금 출발해요!')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">지금 출발해요!</button>
-          <button type="button" onclick="sendQuickMessage('거의 다 왔어요')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">거의 다 왔어요</button>
-          <button type="button" onclick="sendQuickMessage('🚩 깃발 위치 도착!')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">🚩 깃발 위치 도착!</button>
-          <button type="button" onclick="sendQuickMessage('어디쯤이야?')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">어디쯤이야?</button>
-        </div>
+      <footer class="relative z-20 bg-white border-t border-slate-200 px-3 pt-2 pb-3.5 sm:pb-4 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] shrink-0">
+        <div class="w-full max-w-5xl mx-auto">
+          <div id="quickPhraseBar" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar mb-2">
+            <button type="button" onclick="sendQuickMessage('지금 출발해요!')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">지금 출발해요!</button>
+            <button type="button" onclick="sendQuickMessage('거의 다 왔어요')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">거의 다 왔어요</button>
+            <button type="button" onclick="sendQuickMessage('🚩 깃발 위치 도착!')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">🚩 깃발 위치 도착!</button>
+            <button type="button" onclick="sendQuickMessage('어디쯤이야?')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-600 text-slate-700 text-xs font-medium transition">어디쯤이야?</button>
+          </div>
 
-        <form onsubmit="handleMapMessageSubmit(event)" class="flex items-center gap-2">
-          <input id="mapMessageInput" type="text" maxlength="50" placeholder="내 프로필 위에 1분간 띄울 말풍선 입력..."
-            class="flex-1 min-w-0 bg-slate-100 focus:bg-white text-slate-900 placeholder-slate-400 text-sm px-4 py-2.5 rounded-2xl border border-transparent focus:border-blue-500 focus:outline-none transition" />
-          <button type="submit" class="px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-sm shadow-md shadow-blue-600/20 transition shrink-0">
-            전송
-          </button>
-        </form>
+          <form onsubmit="handleMapMessageSubmit(event)" class="flex items-center gap-2">
+            <input id="mapMessageInput" type="text" maxlength="50" placeholder="내 프로필 위에 1분간 띄울 말풍선 입력..."
+              class="flex-1 min-w-0 bg-slate-100 focus:bg-white text-slate-900 placeholder-slate-400 text-sm px-4 py-2 rounded-2xl border border-transparent focus:border-blue-500 focus:outline-none transition" />
+            <button type="submit" class="px-4 py-2 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-sm shadow-md shadow-blue-600/20 transition shrink-0">
+              전송
+            </button>
+          </form>
+        </div>
       </footer>
     </div>
 
@@ -734,8 +741,8 @@
     </div>
 
     <!-- [모달 C] '메시지 확인' 전체 채팅창 -->
-    <div id="chatDrawer" class="hidden absolute inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex flex-col justify-end">
-      <div class="bg-white w-full h-[88%] rounded-t-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up">
+    <div id="chatDrawer" class="hidden absolute inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex flex-col justify-end items-center">
+      <div class="bg-white w-full max-w-2xl h-[88%] rounded-t-3xl shadow-2xl flex flex-col overflow-hidden animate-slide-up">
         <div class="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between bg-white">
           <div>
             <div class="flex items-center gap-2">
@@ -903,15 +910,9 @@
           </button>
           <button type="button" id="saveFlagSubmitBtn" onclick="submitCreateGroupFlag()"
             class="py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-md transition">
-            🚩 깃발 공유하기
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- [모달 H] 집결지 깃발 상세 확인 & 삭제(작성자 전용) 모달 -->
+    <!-- [모달 H] 집결지 깃발 상세 확인 & 숨김/삭제 모달 -->
     <div id="flagDetailModal" class="hidden absolute inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div class="bg-white w-full max-w-[340px] rounded-3xl p-5 shadow-2xl border border-slate-100">
+      <div class="bg-white w-full max-w-[350px] rounded-3xl p-5 shadow-2xl border border-slate-100">
         <div class="flex items-center justify-between mb-2">
           <span id="flagDetailCreatorBadge" class="px-2.5 py-1 rounded-full text-xs font-extrabold text-white bg-rose-600">작성자 깃발</span>
           <button type="button" onclick="closeFlagDetailModal()" class="text-slate-400 hover:text-slate-600 text-sm font-bold p-1">✕</button>
@@ -920,14 +921,20 @@
         <p id="flagDetailAddress" class="text-[11px] text-slate-500 mt-0.5 break-words"></p>
         <div id="flagDetailMemoBox" class="mt-3 p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed"></div>
 
-        <div class="mt-4 flex items-center gap-2">
-          <button type="button" onclick="focusOnSelectedFlag()"
-            class="flex-1 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition">
-            📍 지도 중심 맞추기
-          </button>
+        <div class="mt-4 space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="focusOnSelectedFlag()"
+              class="py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition">
+              📍 지도 중심 맞추기
+            </button>
+            <button type="button" onclick="toggleAllFlagsVisibilityFromDetail()"
+              class="py-3 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs transition">
+              🙈 모든 깃발 숨기기
+            </button>
+          </div>
           <button type="button" id="deleteFlagOwnerBtn" onclick="deleteSelectedFlagByOwner()"
-            class="hidden px-4 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition">
-            🗑️ 깃발 제거
+            class="hidden w-full py-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs transition">
+            🗑️ 내가 꽂은 깃발 영구 제거
           </button>
         </div>
       </div>
@@ -992,7 +999,7 @@
           <div class="p-3 rounded-2xl bg-rose-50/70 border border-rose-100">
             <p class="font-extrabold text-rose-900 mb-1">3. 집결지 깃발(🚩) 공유 & 화면 유지 기능</p>
             <p class="text-[11px] text-slate-700">
-              지도를 길게 누르거나 <strong>[🚩 깃발 꽂기]</strong>로 <strong>인당 최대 3개</strong>까지 집결지를 공유할 수 있습니다. 이동 중에는 우측 하단 <strong>[🌙 화면 자동 → ☀️ 화면 켜짐]</strong>을 눌러 위치 공유를 계속 유지할 수 있습니다.
+              지도를 <strong>꾸욱 누르면</strong> <strong>인당 최대 3개</strong>까지 집결지 깃발을 꽂거나 주소 검색으로 등록할 수 있고, 꽂힌 깃발을 누르면 숨기거나 삭제할 수 있습니다. 이동 중에는 좌측 하단 <strong>[🌙 화면 자동 → ☀️ 화면 켜짐]</strong>을 눌러 위치 공유를 유지하세요.
             </p>
           </div>
 
@@ -1375,12 +1382,12 @@
 
           naver.maps.Event.addListener(state.naverMap, "longtap", (e) => {
             if (e && e.coord) {
-              openFlagCreateModalAt(e.coord.lat(), e.coord.lng(), "지도에서 직접 선택한 위치");
+              openFlagCreateModalAt(e.coord.lat(), e.coord.lng(), "지도에서 길게 눌러 선택한 위치");
             }
           });
           naver.maps.Event.addListener(state.naverMap, "rightclick", (e) => {
             if (e && e.coord) {
-              openFlagCreateModalAt(e.coord.lat(), e.coord.lng(), "지도에서 직접 선택한 위치");
+              openFlagCreateModalAt(e.coord.lat(), e.coord.lng(), "지도에서 선택한 위치");
             }
           });
         } else {
@@ -1391,6 +1398,100 @@
         renderAllMapPinsAndBubbles();
         renderAllFlagMarkers();
       }
+
+      // 모바일 브라우저에서 지도 위 꾸욱 누르기(Long-Press) 범용 감지
+      (function bindUniversalMapLongPress() {
+        const viewport = document.getElementById("mapTouchViewport");
+        if (!viewport) return;
+
+        let pressTimer = null;
+        let startX = 0;
+        let startY = 0;
+        let moved = false;
+
+        const clearTimer = () => {
+          if (pressTimer) {
+            clearTimeout(pressTimer);
+            pressTimer = null;
+          }
+        };
+
+        const clientPointToLatLng = (clientX, clientY) => {
+          const rect = viewport.getBoundingClientRect();
+          const x = clientX - rect.left;
+          const y = clientY - rect.top;
+
+          if (state.activeMapEngine === "naver" && state.naverMap && window.naver && window.naver.maps) {
+            const proj = state.naverMap.getProjection();
+            if (proj && typeof proj.fromOffsetToCoord === "function") {
+              const coord = proj.fromOffsetToCoord(new naver.maps.Point(x, y));
+              if (coord) return { lat: coord.lat(), lng: coord.lng() };
+            }
+          }
+          if (state.leafletMap && window.L) {
+            const latlng = state.leafletMap.containerPointToLatLng(L.point(x, y));
+            if (latlng) return { lat: latlng.lat, lng: latlng.lng };
+          }
+          return getCurrentMapCenter();
+        };
+
+        viewport.addEventListener("touchstart", (e) => {
+          if (!state.activeGroupCode || e.touches.length !== 1) {
+            clearTimer();
+            return;
+          }
+          if (e.target.closest("button, input, #flagPinpointOverlay, #mapFloatingControls")) return;
+          moved = false;
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+          clearTimer();
+          pressTimer = setTimeout(() => {
+            if (!moved) {
+              const coord = clientPointToLatLng(startX, startY);
+              openFlagCreateModalAt(coord.lat, coord.lng, `지도에서 길게 눌러 선택한 위치 (${coord.lat.toFixed(5)}, ${coord.lng.toFixed(5)})`);
+            }
+          }, 550);
+        }, { passive: true });
+
+        viewport.addEventListener("touchmove", (e) => {
+          if (!pressTimer || e.touches.length !== 1) return;
+          const dx = Math.abs(e.touches[0].clientX - startX);
+          const dy = Math.abs(e.touches[0].clientY - startY);
+          if (dx > 10 || dy > 10) {
+            moved = true;
+            clearTimer();
+          }
+        }, { passive: true });
+
+        viewport.addEventListener("touchend", clearTimer, { passive: true });
+        viewport.addEventListener("touchcancel", clearTimer, { passive: true });
+
+        viewport.addEventListener("mousedown", (e) => {
+          if (e.button !== 0 || !state.activeGroupCode) return;
+          if (e.target.closest("button, input, #flagPinpointOverlay, #mapFloatingControls")) return;
+          moved = false;
+          startX = e.clientX;
+          startY = e.clientY;
+          clearTimer();
+          pressTimer = setTimeout(() => {
+            if (!moved) {
+              const coord = clientPointToLatLng(startX, startY);
+              openFlagCreateModalAt(coord.lat, coord.lng, `지도에서 길게 눌러 선택한 위치 (${coord.lat.toFixed(5)}, ${coord.lng.toFixed(5)})`);
+            }
+          }, 550);
+        });
+
+        viewport.addEventListener("mousemove", (e) => {
+          if (!pressTimer) return;
+          if (Math.abs(e.clientX - startX) > 8 || Math.abs(e.clientY - startY) > 8) {
+            moved = true;
+            clearTimer();
+          }
+        });
+
+        viewport.addEventListener("mouseup", clearTimer);
+        viewport.addEventListener("mouseleave", clearTimer);
+      })();
 
       window.__onNaverMapReady = function() {
         if (state.activeGroupCode && !state.manualEngineLocked && isInsideSouthKorea(state.lastCenterLat, state.lastCenterLng)) {
@@ -1413,11 +1514,11 @@
         if (!btn || !iconEl || !textEl) return;
 
         if (state.wakeLockEnabled) {
-          btn.className = "bg-amber-500 hover:bg-amber-600 active:scale-95 text-white px-3.5 py-2 rounded-2xl shadow-lg border border-amber-400 flex items-center gap-1.5 transition";
+          btn.className = "bg-amber-500 hover:bg-amber-600 active:scale-95 text-white px-2.5 py-1.5 rounded-full shadow-md border border-amber-400 flex items-center gap-1 transition";
           iconEl.textContent = "☀️";
           textEl.textContent = "화면 켜짐";
         } else {
-          btn.className = "bg-white/95 backdrop-blur hover:bg-amber-50 active:scale-95 text-slate-700 px-3.5 py-2 rounded-2xl shadow-lg border border-slate-200 flex items-center gap-1.5 transition";
+          btn.className = "bg-white/90 backdrop-blur-md hover:bg-amber-50 active:scale-95 text-slate-700 px-2.5 py-1.5 rounded-full shadow-md border border-slate-200/90 flex items-center gap-1 transition";
           iconEl.textContent = "🌙";
           textEl.textContent = "화면 자동";
         }
@@ -2939,24 +3040,22 @@
       }
 
       function updateFlagVisibilityButtonUI() {
-        const iconEl = document.getElementById("flagVisIcon");
-        const textEl = document.getElementById("flagVisText");
-        if (!iconEl || !textEl) return;
-        const total = state.flags.length;
-        if (state.showAllFlags) {
-          iconEl.textContent = "👁️";
-          textEl.textContent = `깃발 보임 (${total})`;
-        } else {
-          iconEl.textContent = "🙈";
-          textEl.textContent = `깃발 숨김 (${total})`;
-        }
+        updateGroupHeaderUI();
       }
 
       window.toggleAllFlagsVisibility = function() {
         state.showAllFlags = !state.showAllFlags;
         updateFlagVisibilityButtonUI();
         renderAllFlagMarkers();
-        showToast(state.showAllFlags ? "🚩 지도 위의 집결지 깃발을 표시합니다." : "🙈 지도 위의 집결지 깃발을 숨겼습니다.");
+        showToast(state.showAllFlags ? "🚩 지도 위의 집결지 깃발을 다시 표시합니다." : "🙈 지도 위의 모든 집결지 깃발을 숨겼습니다.");
+      };
+
+      window.toggleAllFlagsVisibilityFromDetail = function() {
+        closeFlagDetailModal();
+        state.showAllFlags = false;
+        updateFlagVisibilityButtonUI();
+        renderAllFlagMarkers();
+        showToast("🙈 지도 위의 모든 깃발을 숨겼습니다. 상단 [🚩 깃발 보기] 버튼으로 다시 켤 수 있습니다.");
       };
 
       window.openFlagCreateModal = function() {
@@ -3027,27 +3126,70 @@
         btn.textContent = "검색 중";
 
         try {
-          const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=ko&q=${encodeURIComponent(query)}`;
-          const res = await fetch(url);
-          const results = await res.json();
+          const center = getCurrentMapCenter();
+          const mergedResults = [];
+          const seenKeys = new Set();
 
-          if (!Array.isArray(results) || results.length === 0) {
-            listEl.innerHTML = `<div class="p-2.5 text-slate-500">검색 결과가 없습니다. 역 이름이나 도로명 주소를 입력해 보세요.</div>`;
+          const pushUniquePlace = (title, fullAddress, lat, lng, isKorea) => {
+            if (Number.isNaN(lat) || Number.isNaN(lng)) return;
+            const key = `${lat.toFixed(4)}_${lng.toFixed(4)}_${title}`;
+            if (seenKeys.has(key)) return;
+            seenKeys.add(key);
+            mergedResults.push({ title, fullAddress, lat, lng, isKorea });
+          };
+
+          // 1) OpenStreetMap Nominatim 한국어 상세 주소·지번·도로명 검색 + 2) Photon(Komoot) POI 장소 검색 병렬 실행
+          const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=ko&q=${encodeURIComponent(query)}`;
+          const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(query)}&limit=8&lat=${center.lat}&lon=${center.lng}`;
+
+          const [nomRes, phoRes] = await Promise.allSettled([
+            fetch(nominatimUrl).then(r => r.json()),
+            fetch(photonUrl).then(r => r.json())
+          ]);
+
+          if (nomRes.status === "fulfilled" && Array.isArray(nomRes.value)) {
+            nomRes.value.forEach(item => {
+              const lat = parseFloat(item.lat);
+              const lng = parseFloat(item.lon);
+              const parts = String(item.display_name || "").split(",").map(s => s.trim()).filter(Boolean);
+              const title = item.name || parts[0] || query;
+              const cleanAddr = parts.slice().reverse().join(" ");
+              pushUniquePlace(title, cleanAddr || item.display_name, lat, lng, isInsideSouthKorea(lat, lng));
+            });
+          }
+
+          if (phoRes.status === "fulfilled" && phoRes.value && Array.isArray(phoRes.value.features)) {
+            phoRes.value.features.forEach(feat => {
+              const coords = feat.geometry && feat.geometry.coordinates;
+              const props = feat.properties || {};
+              if (!coords || coords.length < 2) return;
+              const lng = parseFloat(coords[0]);
+              const lat = parseFloat(coords[1]);
+              const title = props.name || props.street || query;
+              const addrParts = [props.country, props.state, props.city, props.district, props.street, props.housenumber].filter(Boolean);
+              const fullAddress = addrParts.join(" ") || title;
+              pushUniquePlace(title, fullAddress, lat, lng, isInsideSouthKorea(lat, lng));
+            });
+          }
+
+          // 국내 검색 결과를 최상단으로 우선 정렬
+          mergedResults.sort((a, b) => Number(b.isKorea) - Number(a.isKorea));
+          const finalResults = mergedResults.slice(0, 8);
+
+          if (finalResults.length === 0) {
+            listEl.innerHTML = `<div class="p-2.5 text-slate-500">검색 결과가 없습니다. 역 이름, 건물명 또는 도로명 주소를 입력해 보세요.</div>`;
             listEl.classList.remove("hidden");
             return;
           }
 
-          listEl.innerHTML = results.map((item, idx) => {
-            const shortTitle = item.display_name.split(",")[0];
-            return `
-              <button type="button" onclick="selectSearchedFlagLocation(${idx})"
-                data-lat="${item.lat}" data-lng="${item.lon}" data-name="${escapeHtml(item.display_name)}"
-                class="flag-search-item w-full text-left p-2.5 hover:bg-blue-50 transition block">
-                <p class="font-bold text-slate-900 truncate">📍 ${escapeHtml(shortTitle)}</p>
-                <p class="text-[10px] text-slate-500 truncate">${escapeHtml(item.display_name)}</p>
-              </button>
-            `;
-          }).join("");
+          listEl.innerHTML = finalResults.map((item, idx) => `
+            <button type="button" onclick="selectSearchedFlagLocation(${idx})"
+              data-lat="${item.lat}" data-lng="${item.lng}" data-title="${escapeHtml(item.title)}" data-name="${escapeHtml(item.fullAddress)}"
+              class="flag-search-item w-full text-left p-2.5 hover:bg-blue-50 transition block">
+              <p class="font-bold text-slate-900 truncate">📍 ${escapeHtml(item.title)}</p>
+              <p class="text-[10px] text-slate-500 truncate mt-0.5">${escapeHtml(item.fullAddress)}</p>
+            </button>
+          `).join("");
           listEl.classList.remove("hidden");
         } catch (err) {
           showToast("주소 검색 중 오류가 발생했습니다.");
@@ -3064,8 +3206,8 @@
 
         const lat = parseFloat(target.getAttribute("data-lat"));
         const lng = parseFloat(target.getAttribute("data-lng"));
-        const fullName = target.getAttribute("data-name") || "";
-        const shortName = fullName.split(",")[0];
+        const shortName = target.getAttribute("data-title") || "";
+        const fullName = target.getAttribute("data-name") || shortName;
 
         state.pendingFlagLat = lat;
         state.pendingFlagLng = lng;
@@ -3370,13 +3512,13 @@
 
         const subtext = document.getElementById("groupStatusSubtext");
         if (count >= 2) {
-          subtext.textContent = "지도 길게 누르기 또는 🚩 버튼으로 집결지 깃발 공유 (인당 3개)";
+          subtext.textContent = "지도를 꾸욱 눌러 집결지 깃발(🚩) 꽂기 • 깃발 터치 시 숨김 설정";
         } else {
           subtext.textContent = "구성원 합류 대기 중 • 상단 '초대' 버튼으로 8자리 코드 공유";
         }
 
         const bar = document.getElementById("memberQuickBar");
-        bar.innerHTML = state.members.map(m => {
+        const memberChipsHtml = state.members.map(m => {
           const memberColor = getMemberAssignedColor(m);
           const isHidden = state.hiddenMemberUids.has(m.uid);
           const miniAvatar = m.customFaceDataUrl
@@ -3399,6 +3541,17 @@
             </div>
           `;
         }).join("");
+
+        // 깃발이 숨김 상태이고 등록된 깃발이 1개 이상일 때만 상단 멤버 바 우측에 다시 보기 칩 표시
+        const hiddenFlagsChipHtml = (!state.showAllFlags && state.flags.length > 0)
+          ? `<button type="button" onclick="toggleAllFlagsVisibility()"
+              class="shrink-0 flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-[11px] font-extrabold transition">
+              <span>🚩</span>
+              <span>숨긴 깃발 보기 (${state.flags.length})</span>
+            </button>`
+          : "";
+
+        bar.innerHTML = memberChipsHtml + hiddenFlagsChipHtml;
       }
 
       window.toggleMemberPinVisibility = function(uid) {
