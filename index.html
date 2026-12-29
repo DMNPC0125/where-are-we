@@ -1244,6 +1244,7 @@
         batteryLevel: null,
         batteryCharging: false,
         isMoving: false,
+        focusedMemberUid: null,
         initialCentered: false,
         pendingInviteCode: "",
         isHandlingAuthAction: false,
@@ -3512,7 +3513,7 @@
 
         const subtext = document.getElementById("groupStatusSubtext");
         if (count >= 2) {
-          subtext.textContent = "지도를 꾸욱 눌러 집결지 깃발(🚩) 꽂기 • 깃발 터치 시 숨김 설정";
+          subtext.textContent = "지도를 꾸욱 눌러 집결지 깃발(🚩) 꽂기 • 멤버 터치 시 위치 이동";
         } else {
           subtext.textContent = "구성원 합류 대기 중 • 상단 '초대' 버튼으로 8자리 코드 공유";
         }
@@ -3521,18 +3522,23 @@
         const memberChipsHtml = state.members.map(m => {
           const memberColor = getMemberAssignedColor(m);
           const isHidden = state.hiddenMemberUids.has(m.uid);
+          const isFocused = state.focusedMemberUid === m.uid;
           const miniAvatar = m.customFaceDataUrl
             ? `<img src="${m.customFaceDataUrl}" class="w-4 h-4 rounded-full object-cover" />`
             : `<span class="text-sm">${m.emoji || "👤"}</span>`;
           return `
             <div class="shrink-0 flex items-center rounded-full border transition ${
-              isHidden ? "bg-slate-100 opacity-55 border-slate-300" : "bg-white border-slate-200 shadow-2xs"
+              isHidden
+                ? "bg-slate-100 opacity-55 border-slate-300"
+                : isFocused
+                  ? "bg-blue-50 border-blue-500 ring-1 ring-blue-400 shadow-xs"
+                  : "bg-white border-slate-200 shadow-2xs"
             }">
-              <button type="button" onclick="focusOnMember('${m.uid}')"
+              <button type="button" onclick="focusOnMember('${m.uid}')" title="${escapeHtml(m.name)}님 위치로 지도 이동"
                 class="flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 text-left">
                 <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${memberColor}"></span>
                 ${miniAvatar}
-                <span class="text-xs font-bold text-slate-800">${escapeHtml(m.name)}</span>
+                <span class="text-xs font-bold ${isFocused ? "text-blue-700" : "text-slate-800"}">${escapeHtml(m.name)}</span>
               </button>
               <button type="button" onclick="toggleMemberPinVisibility('${m.uid}')" title="${isHidden ? "지도에 다시 표시" : "지도에서 숨기기"}"
                 class="pr-2 pl-1 py-1 text-[11px] hover:scale-110 transition">
@@ -3569,13 +3575,19 @@
 
       window.focusOnMember = function(uid) {
         const target = state.members.find(m => m.uid === uid);
-        if (!target || typeof target.lat !== "number" || typeof target.lng !== "number") return;
+        if (!target || typeof target.lat !== "number" || typeof target.lng !== "number") {
+          showToast("아직 해당 구성원의 GPS 위치가 수신되지 않았습니다.");
+          return;
+        }
+
+        state.focusedMemberUid = uid;
 
         if (state.hiddenMemberUids.has(uid)) {
           state.hiddenMemberUids.delete(uid);
-          updateGroupHeaderUI();
           renderAllMapPinsAndBubbles();
         }
+
+        updateGroupHeaderUI();
 
         if (!state.manualEngineLocked) {
           const preferred = isInsideSouthKorea(target.lat, target.lng) ? "naver" : "global";
@@ -3587,7 +3599,7 @@
         } else {
           setHybridMapCenter(target.lat, target.lng, 16);
         }
-        showToast(`${target.name}님의 위치로 이동했습니다.`);
+        showToast(`📍 ${target.name}님의 현재 위치로 이동했습니다.`);
       };
 
       window.focusOnMe = function() {
