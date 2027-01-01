@@ -85,9 +85,6 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
-  <!-- 다음(카카오) 공식 도로명·지번·건물명 주소 검색 SDK (무료·키 불필요) -->
-  <script src="https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js" async></script>
-
   <!-- Firebase Compat SDK v10.12.2 -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -567,7 +564,7 @@
                 </span>
               </div>
               <p id="groupStatusSubtext" class="text-[11px] text-slate-500 truncate mt-0.5">
-                지도를 꾸욱 눌러 집결지 깃발(🚩) 꽂기 • 깃발 터치 시 숨김 설정
+                지도를 꾸욱 눌러 집결지 깃발(🚩) 꽂기 • 깃발 터치 시 이동/숨김
               </p>
             </div>
 
@@ -595,10 +592,10 @@
         <div id="naverMapContainer"></div>
         <div id="leafletMap"></div>
 
-        <!-- 지도 위 깃발 위치 직접 선택 모드 안내 및 십자선 -->
+        <!-- 지도 위 깃발 위치 직접 선택 / 깃발 이동 모드 안내 및 십자선 -->
         <div id="flagPinpointOverlay" class="hidden pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-between py-5 px-4">
-          <div class="px-4 py-2 rounded-full bg-slate-900/95 text-white text-xs font-extrabold shadow-xl border border-white/15">
-            지도를 움직여 깃발을 꽂을 위치에 맞춰주세요
+          <div id="flagPinpointBannerText" class="px-4 py-2 rounded-full bg-slate-900/95 text-white text-xs font-extrabold shadow-xl border border-white/15">
+            지도를 움직여 깃발을 꽂을 정확한 위치에 맞춰주세요
           </div>
 
           <div class="relative flex flex-col items-center">
@@ -611,7 +608,7 @@
               class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 text-xs font-extrabold transition">
               취소
             </button>
-            <button type="button" onclick="confirmPinpointCenterLocation()"
+            <button type="button" id="flagPinpointConfirmBtn" onclick="confirmPinpointCenterLocation()"
               class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs font-extrabold shadow-md transition">
               🚩 이 위치에 깃발 꽂기
             </button>
@@ -854,63 +851,33 @@
       </div>
     </div>
 
-    <!-- [모달 G] 집결지 깃발 생성 모달 (주소 검색 & 지도 직접 선택) -->
+    <!-- [모달 G] 집결지 깃발 생성 모달 (지도 롱프레스 & 정밀 십자선 위치 선택) -->
     <div id="flagCreateModal" class="hidden absolute inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div class="bg-white w-full max-w-[370px] rounded-3xl p-5 shadow-2xl border border-slate-100 max-h-[90%] overflow-y-auto">
+      <div class="bg-white w-full max-w-[360px] rounded-3xl p-5 shadow-2xl border border-slate-100 max-h-[90%] overflow-y-auto">
         <div class="flex items-center justify-between mb-2">
           <span id="myFlagQuotaBadge" class="px-2.5 py-1 rounded-full bg-rose-50 text-rose-600 text-xs font-extrabold">내 깃발 0 / 3개</span>
           <button type="button" onclick="closeFlagCreateModal()" class="text-slate-400 hover:text-slate-600 text-sm font-bold p-1">✕</button>
         </div>
         <h3 class="text-lg font-extrabold text-slate-900">🚩 모임 집결지 깃발 꽂기</h3>
         <p class="text-xs text-slate-500 mt-1 leading-relaxed">
-          주소·장소를 검색하거나, 지도 화면에서 직접 위치를 골라 그룹원들과 공유하세요.
+          지도를 꾸욱 누른 지점에 깃발을 꽂거나, 아래 버튼으로 지도를 움직여 미세하게 위치를 조정할 수 있습니다.
         </p>
 
-        <div class="mt-3">
-          <button type="button" onclick="startFlagPinpointMode()"
-            class="w-full py-2.5 px-3 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
-            <span>🗺️</span>
-            <span>지도 움직여서 직접 위치 선택하기</span>
+        <div class="mt-3 p-3 rounded-2xl bg-blue-50/80 border border-blue-100 flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <p class="text-[11px] font-bold text-blue-800">선택된 깃발 위치</p>
+            <p id="selectedFlagLocationText" class="text-xs font-extrabold text-slate-800 break-words mt-0.5">위치 확인 중...</p>
+          </div>
+          <button type="button" onclick="startFlagPinpointMode('create')"
+            class="shrink-0 px-2.5 py-2 rounded-xl bg-white hover:bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-extrabold shadow-2xs transition">
+            🎯 위치 미세조정
           </button>
-        </div>
-
-        <div class="mt-3">
-          <div class="flex items-center justify-between mb-1">
-            <label class="block text-xs font-bold text-slate-700">주소 · 건물명 · 역명 검색 (국내/해외)</label>
-            <button type="button" onclick="openDaumPostcodeAddressSearch()"
-              class="px-2 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-extrabold transition">
-              📮 도로명·건물명 정밀검색
-            </button>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <input id="flagAddressSearchInput" type="text" placeholder="예: 강남역 10번 출구, 평택시 안중읍, 건물명"
-              onkeydown="if(event.key==='Enter'){event.preventDefault(); searchAddressForFlag();}"
-              class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-900 focus:bg-white focus:border-blue-500 focus:outline-none" />
-            <button type="button" id="flagSearchBtn" onclick="searchAddressForFlag()"
-              class="shrink-0 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
-              검색
-            </button>
-          </div>
-          <!-- 다음(카카오) 도로명/지번/건물명 임베디드 검색 컨테이너 -->
-          <div id="daumPostcodeContainer" class="hidden mt-2 rounded-2xl overflow-hidden border border-slate-300 bg-white shadow-md">
-            <div class="px-3 py-1.5 bg-slate-100 flex items-center justify-between border-b border-slate-200">
-              <span class="text-[11px] font-extrabold text-slate-700">📮 대한민국 공식 도로명 · 지번 · 건물명 검색</span>
-              <button type="button" onclick="closeDaumPostcodeAddressSearch()" class="text-xs font-bold text-slate-500 hover:text-slate-800 px-1">✕ 닫기</button>
-            </div>
-            <div id="daumPostcodeEmbedArea" class="w-full h-[260px]"></div>
-          </div>
-          <div id="flagSearchResultsList" class="hidden mt-2 max-h-40 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 divide-y divide-slate-200 text-xs"></div>
-        </div>
-
-        <div class="mt-3 p-2.5 rounded-xl bg-blue-50/70 border border-blue-100">
-          <p class="text-[11px] font-bold text-blue-800">선택된 위치</p>
-          <p id="selectedFlagLocationText" class="text-xs font-extrabold text-slate-800 truncate mt-0.5">현재 지도 중심 위치</p>
         </div>
 
         <div class="mt-3 space-y-2.5">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">깃발 제목 (필수)</label>
-            <input id="flagTitleInput" type="text" maxlength="20" placeholder="예: 오후 2시 1차 집결지, 주차장 입구"
+            <label class="block text-xs font-bold text-slate-700 mb-1">깃발 이름 (필수)</label>
+            <input id="flagTitleInput" type="text" maxlength="20" placeholder="예: 오후 2시 1차 집결지, 정문 입구"
               class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-900 focus:bg-white focus:border-rose-500 focus:outline-none" />
           </div>
           <div>
@@ -933,7 +900,7 @@
       </div>
     </div>
 
-    <!-- [모달 H] 집결지 깃발 상세 확인 & 숨김/삭제 모달 -->
+    <!-- [모달 H] 집결지 깃발 상세 확인 & 위치 이동 / 숨김 / 삭제 모달 -->
     <div id="flagDetailModal" class="hidden absolute inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-[350px] rounded-3xl p-5 shadow-2xl border border-slate-100">
         <div class="flex items-center justify-between mb-2">
@@ -955,10 +922,16 @@
               🙈 이 깃발만 숨기기
             </button>
           </div>
-          <button type="button" id="deleteFlagOwnerBtn" onclick="deleteSelectedFlagByOwner()"
-            class="hidden w-full py-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs transition">
-            🗑️ 내가 꽂은 깃발 영구 제거
-          </button>
+          <div id="ownerFlagActionRow" class="hidden grid grid-cols-2 gap-2">
+            <button type="button" onclick="startMoveSelectedFlagLocation()"
+              class="py-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-xs transition">
+              🚚 깃발 위치 이동
+            </button>
+            <button type="button" onclick="deleteSelectedFlagByOwner()"
+              class="py-2.5 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs transition">
+              🗑️ 깃발 영구 제거
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -1020,9 +993,9 @@
           </div>
 
           <div class="p-3 rounded-2xl bg-rose-50/70 border border-rose-100">
-            <p class="font-extrabold text-rose-900 mb-1">3. 집결지 깃발(🚩) 공유 & 화면 유지 기능</p>
+            <p class="font-extrabold text-rose-900 mb-1">3. 집결지 깃발(🚩) 공유 & 위치 이동</p>
             <p class="text-[11px] text-slate-700">
-              지도를 <strong>꾸욱 누르면</strong> <strong>인당 최대 3개</strong>까지 집결지 깃발을 꽂거나 주소 검색으로 등록할 수 있고, 꽂힌 깃발을 누르면 숨기거나 삭제할 수 있습니다. 이동 중에는 좌측 하단 <strong>[🌙 화면 자동 → ☀️ 화면 켜짐]</strong>을 눌러 위치 공유를 유지하세요.
+              지도를 <strong>꾸욱 누르면</strong> <strong>인당 최대 3개</strong>까지 집결지 깃발을 꽂을 수 있고, 꽂힌 깃발을 누르면 <strong>위치 이동·숨김·삭제</strong>가 가능합니다. 이동 중에는 좌측 하단 <strong>[🌙 화면 자동 → ☀️ 화면 켜짐]</strong>을 눌러 위치 공유를 유지하세요.
             </p>
           </div>
 
@@ -1256,6 +1229,7 @@
         pendingFlagLng: 126.9780,
         pendingFlagAddressLabel: "",
         selectedDetailFlagId: null,
+        movingTargetFlagId: null,
         lastCenterLat: 37.5665,
         lastCenterLng: 126.9780,
         lastAccuracy: null,
@@ -3089,34 +3063,24 @@
         openFlagCreateModalAt(center.lat, center.lng, "");
       };
 
-      // 좌표를 한국어 도로명/지번 주소 및 행정구역 객체로 정밀 변환
-      async function resolveCoordsToAddressParts(lat, lng) {
+      // 좌표를 한국어 도로명/지번 주소로 자동 변환 (네이버 역지오코딩 + OSM 폴백)
+      async function resolveCoordsToKoreanAddress(lat, lng) {
         if (isInsideSouthKorea(lat, lng) && window.naver && window.naver.maps && naver.maps.Service && typeof naver.maps.Service.reverseGeocode === "function") {
-          const naverData = await new Promise((resolve) => {
+          const naverAddr = await new Promise((resolve) => {
             naver.maps.Service.reverseGeocode({
               coords: new naver.maps.LatLng(lat, lng),
               orders: [naver.maps.Service.OrderType.ROAD_ADDR, naver.maps.Service.OrderType.ADDR].join(",")
             }, (status, response) => {
-              if (status === naver.maps.Service.Status.OK && response && response.v2) {
-                const road = response.v2.address ? response.v2.address.roadAddress : "";
-                const jibun = response.v2.address ? response.v2.address.jibunAddress : "";
-                const results = Array.isArray(response.v2.results) ? response.v2.results : [];
-                const region = results[0] && results[0].region ? results[0].region : null;
-                const sido = region && region.area1 ? region.area1.name : "";
-                const sigungu = region && region.area2 ? region.area2.name : "";
-                const eupmyeondong = region && region.area3 ? region.area3.name : "";
-                resolve({
-                  full: road || jibun || "",
-                  sido,
-                  sigungu,
-                  eupmyeondong
-                });
+              if (status === naver.maps.Service.Status.OK && response && response.v2 && response.v2.address) {
+                const road = response.v2.address.roadAddress || "";
+                const jibun = response.v2.address.jibunAddress || "";
+                resolve(road || jibun || "");
               } else {
-                resolve(null);
+                resolve("");
               }
             });
           });
-          if (naverData && naverData.full) return naverData;
+          if (naverAddr) return naverAddr;
         }
 
         try {
@@ -3124,30 +3088,11 @@
           const res = await fetch(url);
           if (res.ok) {
             const data = await res.json();
-            const addr = data && data.address ? data.address : {};
-            const sido = addr.province || addr.city || "";
-            const sigungu = addr.city || addr.county || addr.borough || "";
-            const eupmyeondong = addr.town || addr.village || addr.suburb || "";
             const parts = String(data.display_name || "").split(",").map(s => s.trim()).filter(Boolean);
-            return {
-              full: parts.slice().reverse().join(" ") || `선택 위치 (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
-              sido,
-              sigungu,
-              eupmyeondong
-            };
+            if (parts.length > 0) return parts.slice().reverse().join(" ");
           }
         } catch (e) {}
-        return {
-          full: `선택 위치 (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
-          sido: "",
-          sigungu: "",
-          eupmyeondong: ""
-        };
-      }
-
-      async function resolveCoordsToKoreanAddress(lat, lng) {
-        const parts = await resolveCoordsToAddressParts(lat, lng);
-        return parts.full;
+        return `선택 위치 (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
       }
 
       window.openFlagCreateModalAt = async function(lat, lng, addressLabel) {
@@ -3171,9 +3116,6 @@
         document.getElementById("selectedFlagLocationText").textContent = state.pendingFlagAddressLabel;
         document.getElementById("flagTitleInput").value = "";
         document.getElementById("flagMemoInput").value = "";
-        document.getElementById("flagAddressSearchInput").value = "";
-        document.getElementById("flagSearchResultsList").classList.add("hidden");
-        closeDaumPostcodeAddressSearch();
         document.getElementById("flagCreateModal").classList.remove("hidden");
 
         if (isGenericLabel) {
@@ -3187,462 +3129,89 @@
       };
 
       window.closeFlagCreateModal = function() {
-        closeDaumPostcodeAddressSearch();
         document.getElementById("flagCreateModal").classList.add("hidden");
       };
 
-      window.closeDaumPostcodeAddressSearch = function() {
-        const box = document.getElementById("daumPostcodeContainer");
-        if (box) box.classList.add("hidden");
-      };
-
-      // 네이버 지오코더 헬퍼 (정확한 지번/도로명 좌표 반환)
-      function queryNaverGeocodeAsync(queryStr) {
-        return new Promise((resolve) => {
-          if (window.naver && window.naver.maps && naver.maps.Service && typeof naver.maps.Service.geocode === "function") {
-            naver.maps.Service.geocode({ query: queryStr }, (status, response) => {
-              if (status === naver.maps.Service.Status.OK && response && response.v2 && Array.isArray(response.v2.addresses)) {
-                resolve(response.v2.addresses);
-              } else {
-                resolve([]);
-              }
-            });
-          } else {
-            resolve([]);
-          }
-        });
-      }
-
-      // 다음(카카오) 공식 도로명·지번·건물명 주소 검색기 실행 및 좌표 변환
-      window.openDaumPostcodeAddressSearch = function() {
-        if (!window.daum || !window.daum.Postcode) {
-          showToast("⚠️ 도로명 주소 검색기를 불러오는 중입니다. 잠시 후 다시 눌러주세요.");
-          return;
+      // 지도 십자선 미세 조정 / 기존 깃발 위치 이동 모드 진입
+      window.startFlagPinpointMode = function(mode = "create") {
+        if (mode === "create") {
+          state.movingTargetFlagId = null;
+          closeFlagCreateModal();
+          setHybridMapCenter(state.pendingFlagLat, state.pendingFlagLng, 18);
+          document.getElementById("flagPinpointBannerText").textContent = "지도를 움직여 깃발을 꽂을 정확한 위치에 맞춰주세요";
+          document.getElementById("flagPinpointConfirmBtn").textContent = "🚩 이 위치에 깃발 꽂기";
         }
-        const box = document.getElementById("daumPostcodeContainer");
-        const embedArea = document.getElementById("daumPostcodeEmbedArea");
-        document.getElementById("flagSearchResultsList").classList.add("hidden");
-        box.classList.remove("hidden");
-
-        new daum.Postcode({
-          oncomplete: async function(data) {
-            const roadAddr = data.roadAddress || data.autoRoadAddress || "";
-            const jibunAddr = data.jibunAddress || data.autoJibunAddress || "";
-            const buildingName = data.buildingName ? ` (${data.buildingName})` : "";
-            const baseAddr = jibunAddr || roadAddr;
-            const fullDisplay = `${roadAddr || jibunAddr}${buildingName}`;
-
-            closeDaumPostcodeAddressSearch();
-            showToast(`📍 '${fullDisplay}' 정밀 좌표로 이동합니다...`);
-
-            let foundLat = null;
-            let foundLng = null;
-
-            const naverList = await queryNaverGeocodeAsync(baseAddr);
-            if (naverList.length > 0) {
-              foundLat = parseFloat(naverList[0].y);
-              foundLng = parseFloat(naverList[0].x);
-            } else if (roadAddr && roadAddr !== baseAddr) {
-              const naverRoadList = await queryNaverGeocodeAsync(roadAddr);
-              if (naverRoadList.length > 0) {
-                foundLat = parseFloat(naverRoadList[0].y);
-                foundLng = parseFloat(naverRoadList[0].x);
-              }
-            }
-
-            if (foundLat === null) {
-              try {
-                const nomRes = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=ko&q=${encodeURIComponent(baseAddr)}`);
-                const nomList = await nomRes.json();
-                if (Array.isArray(nomList) && nomList.length > 0) {
-                  foundLat = parseFloat(nomList[0].lat);
-                  foundLng = parseFloat(nomList[0].lon);
-                }
-              } catch (e) {}
-            }
-
-            if (foundLat !== null && foundLng !== null) {
-              state.pendingFlagLat = foundLat;
-              state.pendingFlagLng = foundLng;
-              state.pendingFlagAddressLabel = fullDisplay;
-              document.getElementById("selectedFlagLocationText").textContent = fullDisplay;
-              if (!document.getElementById("flagTitleInput").value.trim()) {
-                document.getElementById("flagTitleInput").value = (data.buildingName || baseAddr).slice(0, 20);
-              }
-              if (!state.manualEngineLocked) {
-                switchHybridMapEngine("naver", foundLat, foundLng);
-              }
-              setHybridMapCenter(foundLat, foundLng, 18);
-            } else {
-              showToast("⚠️ 해당 주소의 좌표 변환에 실패했습니다. 지도를 직접 움직여 선택해 주세요.");
-            }
-          },
-          width: "100%",
-          height: "100%"
-        }).embed(embedArea);
+        document.getElementById("flagPinpointOverlay").classList.remove("hidden");
+        const controls = document.getElementById("mapFloatingControls");
+        if (controls) controls.classList.add("hidden");
       };
 
-      window.startFlagPinpointMode = function() {
-        closeFlagCreateModal();
+      window.startMoveSelectedFlagLocation = function() {
+        const flag = state.flags.find(f => f.id === state.selectedDetailFlagId);
+        if (!flag || !state.userProfile || flag.creatorUid !== state.userProfile.uid) return;
+
+        state.movingTargetFlagId = flag.id;
+        closeFlagDetailModal();
+        setHybridMapCenter(flag.lat, flag.lng, 18);
+        document.getElementById("flagPinpointBannerText").textContent = `지도를 움직여 '${flag.title}' 깃발의 새 위치를 맞춰주세요`;
+        document.getElementById("flagPinpointConfirmBtn").textContent = "✅ 이 위치로 깃발 이동";
         document.getElementById("flagPinpointOverlay").classList.remove("hidden");
         const controls = document.getElementById("mapFloatingControls");
         if (controls) controls.classList.add("hidden");
       };
 
       window.cancelFlagPinpointMode = function() {
+        state.movingTargetFlagId = null;
         document.getElementById("flagPinpointOverlay").classList.add("hidden");
         const controls = document.getElementById("mapFloatingControls");
         if (controls) controls.classList.remove("hidden");
       };
 
-      window.confirmPinpointCenterLocation = function() {
+      window.confirmPinpointCenterLocation = async function() {
+        const movingFlagId = state.movingTargetFlagId;
+        state.movingTargetFlagId = null;
         document.getElementById("flagPinpointOverlay").classList.add("hidden");
         const controls = document.getElementById("mapFloatingControls");
         if (controls) controls.classList.remove("hidden");
+
         const center = getCurrentMapCenter();
-        openFlagCreateModalAt(center.lat, center.lng, `지도 지정 위치 (${center.lat.toFixed(5)}, ${center.lng.toFixed(5)})`);
-      };
 
-      window.searchAddressForFlag = async function() {
-        const rawQuery = document.getElementById("flagAddressSearchInput").value.trim();
-        if (!rawQuery) {
-          showToast("검색할 주소나 장소명을 입력해 주세요.");
+        // 기존 깃발 위치 이동 확정 처리
+        if (movingFlagId) {
+          const targetFlag = state.flags.find(f => f.id === movingFlagId);
+          if (!targetFlag) return;
+          const newAddr = await resolveCoordsToKoreanAddress(center.lat, center.lng);
+
+          try {
+            if (isSandboxedPreview) {
+              targetFlag.lat = center.lat;
+              targetFlag.lng = center.lng;
+              targetFlag.addressLabel = newAddr;
+              renderAllFlagMarkers();
+            } else {
+              await fbDb.collection("groups").doc(state.activeGroupCode).collection("flags").doc(movingFlagId).update({
+                lat: center.lat,
+                lng: center.lng,
+                addressLabel: newAddr,
+                updatedAt: Date.now()
+              });
+            }
+            showToast(`🚚 '${targetFlag.title}' 깃발 위치가 이동되었습니다!`);
+          } catch (err) {
+            showToast("깃발 위치 이동 중 오류가 발생했습니다.");
+          }
           return;
         }
 
-        closeDaumPostcodeAddressSearch();
-        const btn = document.getElementById("flagSearchBtn");
-        const listEl = document.getElementById("flagSearchResultsList");
-
-        // 0) 위도, 경도 좌표 직접 입력 시 즉시 정밀 이동
-        const coordMatch = rawQuery.match(/^(-?\d{1,2}\.\d+)\s*[,/\s]\s*(-?\d{1,3}\.\d+)$/);
-        if (coordMatch) {
-          const lat = parseFloat(coordMatch[1]);
-          const lng = parseFloat(coordMatch[2]);
-          if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
-            const addr = await resolveCoordsToKoreanAddress(lat, lng);
-            state.pendingFlagLat = lat;
-            state.pendingFlagLng = lng;
-            state.pendingFlagAddressLabel = addr;
-            document.getElementById("selectedFlagLocationText").textContent = addr;
-            listEl.classList.add("hidden");
-            if (!state.manualEngineLocked) {
-              switchHybridMapEngine(isInsideSouthKorea(lat, lng) ? "naver" : "global", lat, lng);
-            }
-            setHybridMapCenter(lat, lng, 18);
-            showToast("🎯 입력하신 GPS 좌표 위치로 정밀 이동했습니다!");
-            return;
-          }
-        }
-
-        btn.disabled = true;
-        btn.textContent = "검색 중";
-
-        try {
-          const center = getCurrentMapCenter();
-          const mergedResults = [];
-          const seenKeys = new Set();
-
-          // 지번 숫자(예: "444" 또는 "444-1")가 포함된 검색어인지 판별
-          const lotNumberMatch = rawQuery.match(/(\d+(?:-\d+)?)\s*(?:번지)?$/);
-          const searchedLotNumber = lotNumberMatch ? lotNumberMatch[1] : "";
-          const isStationOrFacilityQuery = /(역|터미널|공항|시청|구청|군청|읍사무소|면사무소|주민센터|병원|대학교|학교|공원|시장|백화점|마트|IC|JC)$/.test(rawQuery.replace(/\s+/g, ""));
-
-          // 대한민국 주요 철도/SRT/KTX/전철역 및 구(舊) 역명·별칭 초정밀 내장 인덱스
-          const KOREA_MAJOR_STATIONS = [
-            { aliases: ["지제역", "평택지제역", "평택지제", "srt지제역"], title: "평택지제역 (1호선 · SRT)", addr: "경기도 평택시 경기대로 777 (지제동 439-5)", lat: 37.01898, lng: 127.07025 },
-            { aliases: ["평택역"], title: "평택역 (1호선 · 경부선)", addr: "경기도 평택시 평택로 51 (평택동)", lat: 36.99076, lng: 127.08515 },
-            { aliases: ["서정리역"], title: "서정리역 (1호선 · 경부선)", addr: "경기도 평택시 탄현로 51 (서정동)", lat: 37.05648, lng: 127.05288 },
-            { aliases: ["송탄역"], title: "송탄역 (1호선)", addr: "경기도 평택시 송탄로 311 (신장동)", lat: 37.07571, lng: 127.05428 },
-            { aliases: ["진위역"], title: "진위역 (1호선)", addr: "경기도 평택시 진위면 하북리 139-2", lat: 37.10945, lng: 127.06224 },
-            { aliases: ["안중역"], title: "안중역 (서해선)", addr: "경기도 평택시 안중읍 송담리 일원", lat: 36.97685, lng: 126.93295 },
-            { aliases: ["안중터미널", "안중버스터미널"], title: "안중시외버스터미널", addr: "경기도 평택시 안중읍 현화리 834-2", lat: 36.98821, lng: 126.93172 },
-            { aliases: ["서울역"], title: "서울역 (1·4호선 · KTX · 공항철도 · GTX-A)", addr: "서울특별시 용산구 한강대로 405", lat: 37.55468, lng: 126.97060 },
-            { aliases: ["용산역"], title: "용산역 (1호선 · 경의중앙 · KTX)", addr: "서울특별시 용산구 한강대로23길 55", lat: 37.52988, lng: 126.96477 },
-            { aliases: ["강남역"], title: "강남역 (2호선 · 신분당선)", addr: "서울특별시 강남구 강남대로 396", lat: 37.49795, lng: 127.02763 },
-            { aliases: ["수서역"], title: "수서역 (3호선 · 수인분당 · SRT · GTX-A)", addr: "서울특별시 강남구 밤고개로 99", lat: 37.48747, lng: 127.10142 },
-            { aliases: ["동탄역"], title: "동탄역 (SRT · GTX-A)", addr: "경기도 화성시 동탄역로 151", lat: 37.20034, lng: 127.09569 },
-            { aliases: ["수원역"], title: "수원역 (1호선 · 수인분당 · KTX)", addr: "경기도 수원시 팔달구 덕영대로 924", lat: 37.26597, lng: 126.99987 },
-            { aliases: ["천안아산역", "아산역"], title: "천안아산역 (KTX · SRT · 1호선)", addr: "충청남도 아산시 배방읍 희망로 100", lat: 36.79447, lng: 127.10443 },
-            { aliases: ["천안역"], title: "천안역 (1호선 · 경부선)", addr: "충청남도 천안시 동남구 대흥로 239", lat: 36.81001, lng: 127.14635 },
-            { aliases: ["오송역"], title: "오송역 (KTX · SRT)", addr: "충청북도 청주시 흥덕구 오송읍 오송가락로 123", lat: 36.62067, lng: 127.32744 },
-            { aliases: ["대전역"], title: "대전역 (KTX · SRT · 1호선)", addr: "대전광역시 동구 중앙로 215", lat: 36.33251, lng: 127.43421 },
-            { aliases: ["동대구역"], title: "동대구역 (KTX · SRT · 1호선)", addr: "대구광역시 동구 동대구로 550", lat: 35.87966, lng: 128.62847 },
-            { aliases: ["부산역"], title: "부산역 (KTX · SRT · 1호선)", addr: "부산광역시 동구 중앙대로 206", lat: 35.11522, lng: 129.04224 },
-            { aliases: ["인천공항", "인천국제공항", "인천공항1터미널"], title: "인천국제공항 제1여객터미널", addr: "인천광역시 중구 공항로 272", lat: 37.44929, lng: 126.45123 },
-            { aliases: ["인천공항2터미널", "인천국제공항2터미널"], title: "인천국제공항 제2여객터미널", addr: "인천광역시 중구 제2터미널대로 446", lat: 37.46823, lng: 126.43412 },
-            { aliases: ["김포공항", "김포국제공항"], title: "김포국제공항", addr: "서울특별시 강서구 하늘길 112", lat: 37.55865, lng: 126.79447 }
-          ];
-
-          const pushUniquePlace = (title, fullAddress, lat, lng, isKorea, priority = 0, categoryTag = "") => {
-            if (Number.isNaN(lat) || Number.isNaN(lng)) return;
-            const key = `${lat.toFixed(4)}_${lng.toFixed(4)}_${title}`;
-            if (seenKeys.has(key)) return;
-            seenKeys.add(key);
-            const distKm = calcDistanceMeters(center.lat, center.lng, lat, lng) / 1000;
-
-            const cleanQ = rawQuery.replace(/\s+/g, "").toLowerCase();
-            const cleanT = String(title || "").replace(/\s+/g, "").toLowerCase();
-
-            // 1) 검색한 지번 숫자가 결과 주소에 정확히 들어있으면 최상위 가산점 부여
-            const exactLotBonus = (searchedLotNumber && (title.includes(searchedLotNumber) || fullAddress.includes(searchedLotNumber))) ? 60 : 0;
-
-            // 2) 검색어와 제목이 정확히 일치하거나('지제역' == '평택지제역') 핵심 역/시설인 경우 최상단 고정
-            let relevanceBonus = 0;
-            if (cleanT === cleanQ || cleanT.includes(`(${cleanQ})`) || cleanT.startsWith(`평택${cleanQ}`) || (cleanT.includes(cleanQ) && cleanT.length <= cleanQ.length + 12 && !/(푸르지오|자이|래미안|힐스테이트|더샵|아이파크|아파트|오피스텔)/.test(title))) {
-              relevanceBonus += 110;
-            }
-            if (categoryTag === "station" || categoryTag === "facility") {
-              relevanceBonus += 85;
-            }
-            // 역/시설을 찾는데 아파트/오피스텔 단지명이 붙은 경우 후순위로 감점
-            if (isStationOrFacilityQuery && /(푸르지오|자이|래미안|힐스테이트|더샵|아이파크|e편한세상|롯데캐슬|호반|우미린|아파트|오피스텔|빌라)/.test(title)) {
-              relevanceBonus -= 60;
-            }
-
-            mergedResults.push({
-              title,
-              fullAddress,
-              lat,
-              lng,
-              isKorea,
-              priority: priority + exactLotBonus + relevanceBonus,
-              distKm,
-              categoryTag
-            });
-          };
-
-          // 내장된 한국 주요 철도역/SRT/KTX/터미널 정밀 인덱스 우선 매칭
-          const cleanRawNoSpace = rawQuery.replace(/\s+/g, "").toLowerCase();
-          KOREA_MAJOR_STATIONS.forEach(st => {
-            if (st.aliases.some(a => a === cleanRawNoSpace || cleanRawNoSpace.includes(a))) {
-              pushUniquePlace(st.title, st.addr, st.lat, st.lng, true, 150, "station");
-            }
-          });
-
-          // 현재 지도 중심의 시/도 + 시/군/구 행정구역 파악 ("송담리 444"처럼 시·군 없이 입력 시 자동 보완용)
-          const currentRegion = await resolveCoordsToAddressParts(center.lat, center.lng);
-          const localPrefix = [currentRegion.sido, currentRegion.sigungu].filter(Boolean).join(" ");
-          const cityShortName = (currentRegion.sigungu || "").replace(/(시|군|구)$/, "");
-          const expandedLocalQuery = (localPrefix && !rawQuery.includes(currentRegion.sigungu) && searchedLotNumber)
-            ? `${localPrefix} ${rawQuery}`
-            : "";
-
-          // "지제역"처럼 역명 앞에 지역명("평택")이 생략된 경우 지역명 결합 쿼리 자동 생성 ("평택지제역")
-          const prefixedStationQuery = (isStationOrFacilityQuery && cityShortName && !rawQuery.startsWith(cityShortName))
-            ? `${cityShortName}${rawQuery}`
-            : "";
-
-          const simplifiedQuery = rawQuery
-            .replace(/\d+\s*번\s*출구/g, "")
-            .replace(/\s+/g, " ")
-            .trim();
-
-          // 1) 네이버 지오코더 공식 API (원문 + 현재 시·군·구 자동 결합 검색어 동시 조회)
-          const naverQueries = [rawQuery];
-          if (expandedLocalQuery) naverQueries.unshift(expandedLocalQuery);
-          if (prefixedStationQuery) naverQueries.push(prefixedStationQuery);
-          const naverPromise = Promise.all(naverQueries.map(q => queryNaverGeocodeAsync(q))).then(lists => lists.flat());
-
-          // 2) OpenStreetMap Nominatim 정밀 POI 검색 (한국어 + 지역명 결합 역명 동시 검색)
-          const nomExactUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&namedetails=1&limit=12&accept-language=ko&countrycodes=kr&q=${encodeURIComponent(expandedLocalQuery || rawQuery)}`;
-          const nomGlobalUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&namedetails=1&limit=8&accept-language=ko&q=${encodeURIComponent(rawQuery)}`;
-          const nomStationPromise = isStationOrFacilityQuery
-            ? fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&namedetails=1&limit=10&accept-language=ko&countrycodes=kr&q=${encodeURIComponent(prefixedStationQuery || rawQuery)}`).then(r => r.json())
-            : Promise.resolve([]);
-          const nomCorePromise = (simplifiedQuery && simplifiedQuery !== rawQuery)
-            ? fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&namedetails=1&limit=6&accept-language=ko&q=${encodeURIComponent(simplifiedQuery)}`).then(r => r.json())
-            : Promise.resolve([]);
-
-          // 3) Photon(Komoot) POI 장소·역·상호·시설 검색
-          const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(prefixedStationQuery || rawQuery)}&limit=15&lat=${center.lat}&lon=${center.lng}`;
-          const photonLocalUrl = (cityShortName && !rawQuery.includes(cityShortName))
-            ? `https://photon.komoot.io/api/?q=${encodeURIComponent(cityShortName + " " + rawQuery)}&limit=10&lat=${center.lat}&lon=${center.lng}`
-            : null;
-
-          const [naverRes, nomExactRes, nomStationRes, nomGlobalRes, nomCoreRes, phoRes, phoLocalRes] = await Promise.allSettled([
-            naverPromise,
-            fetch(nomExactUrl).then(r => r.json()),
-            nomStationPromise,
-            fetch(nomGlobalUrl).then(r => r.json()),
-            nomCorePromise,
-            fetch(photonUrl).then(r => r.json()),
-            photonLocalUrl ? fetch(photonLocalUrl).then(r => r.json()) : Promise.resolve(null)
-          ]);
-
-          // 1) 네이버 지오코더 결과 반영 (최고 정밀도 도로명/지번 좌표)
-          if (naverRes.status === "fulfilled" && Array.isArray(naverRes.value)) {
-            naverRes.value.forEach(item => {
-              const lat = parseFloat(item.y);
-              const lng = parseFloat(item.x);
-              const road = item.roadAddress || "";
-              const jibun = item.jibunAddress || "";
-              const mainAddr = road || jibun || rawQuery;
-              const subAddr = (road && jibun && road !== jibun) ? `${road} (지번: ${jibun})` : mainAddr;
-              pushUniquePlace(mainAddr, subAddr, lat, lng, true, 95, "");
-            });
-          }
-
-          // 2) Nominatim POI/건물/역/지명 결과 파싱
-          const parseNominatimList = (list, basePriority) => {
-            if (!Array.isArray(list)) return;
-            list.forEach(item => {
-              const lat = parseFloat(item.lat);
-              const lng = parseFloat(item.lon);
-              const nd = item.namedetails || {};
-              const addr = item.address || {};
-              const primaryName = nd["name:ko"] || nd.name || item.name || String(item.display_name || "").split(",")[0].trim() || rawQuery;
-              const formattedAddr = [
-                addr.province || addr.state,
-                addr.city || addr.county,
-                addr.borough || addr.suburb || addr.town || addr.village,
-                addr.road,
-                addr.house_number
-              ].filter(Boolean).join(" ") || String(item.display_name || "").split(",").map(s => s.trim()).reverse().join(" ");
-
-              const cls = item.class || "";
-              const typ = item.type || "";
-              const isStation = cls === "railway" || cls === "public_transport" || typ === "station" || typ === "bus_station";
-              const isFacility = cls === "amenity" || cls === "shop" || cls === "building" || cls === "tourism" || cls === "leisure";
-              const tag = isStation ? "station" : (isFacility ? "facility" : "");
-              pushUniquePlace(primaryName, formattedAddr, lat, lng, isInsideSouthKorea(lat, lng), basePriority, tag);
-            });
-          };
-
-          if (nomExactRes.status === "fulfilled") parseNominatimList(nomExactRes.value, 45);
-          if (nomStationRes.status === "fulfilled") parseNominatimList(nomStationRes.value, 50);
-          if (nomGlobalRes.status === "fulfilled") parseNominatimList(nomGlobalRes.value, 30);
-          if (nomCoreRes.status === "fulfilled") parseNominatimList(nomCoreRes.value, 22);
-
-          // 3) Photon POI 결과 파싱
-          const parsePhotonFeatureCollection = (fc, basePriority) => {
-            if (!fc || !Array.isArray(fc.features)) return;
-            fc.features.forEach(feat => {
-              const coords = feat.geometry && feat.geometry.coordinates;
-              const props = feat.properties || {};
-              if (!coords || coords.length < 2) return;
-              const lng = parseFloat(coords[0]);
-              const lat = parseFloat(coords[1]);
-              const title = props.name || props.street || rawQuery;
-              const isRailOrTransport = props.osm_key === "railway" || props.osm_key === "public_transport" || props.osm_value === "station";
-              const isPublicFacility = props.osm_key === "amenity" || props.osm_key === "shop" || props.osm_key === "tourism" || props.osm_key === "building";
-              const tag = isRailOrTransport ? "station" : (isPublicFacility ? "facility" : "");
-              const addrParts = [props.state, props.city, props.district, props.locality, props.street, props.housenumber].filter(Boolean);
-              const fullAddress = addrParts.join(" ") || title;
-              pushUniquePlace(title, fullAddress, lat, lng, isInsideSouthKorea(lat, lng), basePriority, tag);
-            });
-          };
-
-          if (phoRes.status === "fulfilled") parsePhotonFeatureCollection(phoRes.value, 35);
-          if (phoLocalRes.status === "fulfilled") parsePhotonFeatureCollection(phoLocalRes.value, 42);
-
-          // 국내 결과 우선 + 정확 일치/역·시설 우선 + 현재 위치 거리순 정렬
-          mergedResults.sort((a, b) => {
-            if (a.isKorea !== b.isKorea) return Number(b.isKorea) - Number(a.isKorea);
-            if (b.priority !== a.priority) return b.priority - a.priority;
-            return a.distKm - b.distKm;
-          });
-          const finalResults = mergedResults.slice(0, 15);
-
-          if (finalResults.length === 0) {
-            listEl.innerHTML = `<div class="p-3 text-slate-500 text-center leading-relaxed">검색 결과가 없습니다.<br/>상단의 <strong>[📮 도로명·건물명 정밀검색]</strong> 또는 <strong>[🗺️ 지도 움직여서 직접 선택]</strong>을 이용해 보세요.</div>`;
-          } else {
-            listEl.innerHTML = finalResults.map((item, idx) => {
-              const distLabel = item.distKm < 1
-                ? `${Math.round(item.distKm * 1000)}m`
-                : `${item.distKm.toFixed(1)}km`;
-              const badgeHtml = item.categoryTag === "station"
-                ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[9px] font-extrabold shrink-0">🚆 역/터미널</span>`
-                : item.categoryTag === "facility"
-                  ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-extrabold shrink-0">🏢 장소/시설</span>`
-                  : "";
-              return `
-                <button type="button" onclick="selectSearchedFlagLocation(${idx})"
-                  data-lat="${item.lat}" data-lng="${item.lng}" data-title="${escapeHtml(item.title)}" data-name="${escapeHtml(item.fullAddress)}"
-                  class="flag-search-item w-full text-left px-3 py-2.5 hover:bg-blue-50 active:bg-blue-100 text-slate-800 transition flex items-start justify-between gap-2">
-                  <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-1.5">
-                      <span class="font-extrabold text-xs text-slate-900 truncate">📍 ${escapeHtml(item.title)}</span>
-                      ${badgeHtml}
-                    </div>
-                    <p class="text-[11px] text-slate-500 truncate mt-0.5">${escapeHtml(item.fullAddress)}</p>
-                  </div>
-                  <span class="shrink-0 px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700 text-[10px] font-bold">${distLabel}</span>
-                </button>
-              `;
-            }).join("");
-          }
-          listEl.classList.remove("hidden");
-        } catch (err) {
-          showToast("주소 검색 중 일시적인 오류가 발생했습니다.");
-        } finally {
-          btn.disabled = false;
-          btn.textContent = "검색";
-        }
-      };
-
-      window.selectSearchedFlagLocation = async function(idx) {
-        const items = document.querySelectorAll(".flag-search-item");
-        const target = items[idx];
-        if (!target) return;
-
-        let lat = parseFloat(target.getAttribute("data-lat"));
-        let lng = parseFloat(target.getAttribute("data-lng"));
-        const shortName = target.getAttribute("data-title") || "";
-        let fullName = target.getAttribute("data-name") || shortName;
-
-        // 국내 검색 결과인 경우 도로명/지번 주소로 네이버 지오코더 정밀 좌표를 2차 검증해 오차 1m 이내로 보정
-        if (isInsideSouthKorea(lat, lng) && fullName) {
-          const cleanAddrForVerify = fullName.replace(/\(지번:.*?\)/g, "").trim();
-          const verifiedList = await queryNaverGeocodeAsync(cleanAddrForVerify);
-          if (verifiedList && verifiedList.length > 0) {
-            const vLat = parseFloat(verifiedList[0].y);
-            const vLng = parseFloat(verifiedList[0].x);
-            if (!Number.isNaN(vLat) && !Number.isNaN(vLng) && calcDistanceMeters(lat, lng, vLat, vLng) <= 350) {
-              lat = vLat;
-              lng = vLng;
-              fullName = verifiedList[0].roadAddress || verifiedList[0].jibunAddress || fullName;
-            }
-          }
-        }
-
-        state.pendingFlagLat = lat;
-        state.pendingFlagLng = lng;
-        state.pendingFlagAddressLabel = fullName;
-
-        document.getElementById("selectedFlagLocationText").textContent = fullName;
-        if (!document.getElementById("flagTitleInput").value.trim()) {
-          document.getElementById("flagTitleInput").value = shortName.slice(0, 20);
-        }
-        document.getElementById("flagSearchResultsList").classList.add("hidden");
-
-        // 선택한 주소를 지도 화면에서 즉시 정확하게 확인할 수 있도록 모달을 닫고 줌 18단계로 정밀 이동
-        closeFlagCreateModal();
-        if (!state.manualEngineLocked) {
-          const preferred = isInsideSouthKorea(lat, lng) ? "naver" : "global";
-          switchHybridMapEngine(preferred, lat, lng);
-        }
-        setHybridMapCenter(lat, lng, 18);
-
-        // 지도 렌더 완료 후 한 번 더 중심 좌표를 정확히 고정
-        setTimeout(() => {
-          setHybridMapCenter(lat, lng, 18);
-          state.pendingFlagLat = lat;
-          state.pendingFlagLng = lng;
-        }, 120);
-
-        // 이동한 지도 중심에 십자선 확인 오버레이를 띄워 바로 깃발 꽂기 확정 가능하도록 연결
-        document.getElementById("flagPinpointOverlay").classList.remove("hidden");
-        const controls = document.getElementById("mapFloatingControls");
-        if (controls) controls.classList.add("hidden");
-        showToast(`📍 '${shortName}' 위치로 지도를 이동했습니다! 하단 [🚩 이 위치에 깃발 꽂기]를 눌러 확정하세요.`);
+        // 신규 깃발 위치 미세 조정 후 생성 모달로 복귀
+        openFlagCreateModalAt(center.lat, center.lng, `지도 지정 위치 (${center.lat.toFixed(5)}, ${center.lng.toFixed(5)})`);
       };
 
       window.submitCreateGroupFlag = async function() {
         const title = document.getElementById("flagTitleInput").value.trim();
         const memo = document.getElementById("flagMemoInput").value.trim();
         if (!title) {
-          showToast("깃발 제목을 입력해 주세요.");
+          showToast("깃발 이름을 입력해 주세요.");
           document.getElementById("flagTitleInput").focus();
           return;
         }
@@ -3711,11 +3280,11 @@
         document.getElementById("flagDetailAddress").textContent = flag.addressLabel || `${flag.lat.toFixed(5)}, ${flag.lng.toFixed(5)}`;
         document.getElementById("flagDetailMemoBox").textContent = flag.memo || "등록된 추가 메모가 없습니다.";
 
-        const delBtn = document.getElementById("deleteFlagOwnerBtn");
+        const ownerRow = document.getElementById("ownerFlagActionRow");
         if (state.userProfile && flag.creatorUid === state.userProfile.uid) {
-          delBtn.classList.remove("hidden");
+          ownerRow.classList.remove("hidden");
         } else {
-          delBtn.classList.add("hidden");
+          ownerRow.classList.add("hidden");
         }
 
         document.getElementById("flagDetailModal").classList.remove("hidden");
@@ -3922,7 +3491,7 @@
 
         const subtext = document.getElementById("groupStatusSubtext");
         if (count >= 2) {
-          subtext.textContent = "지도를 꾸욱 눌러 집결지 깃발(🚩) 꽂기 • 멤버 터치 시 위치 이동";
+          subtext.textContent = "지도를 꾸욱 눌러 집결지 깃발(🚩) 꽂기 • 깃발 터치 시 이동/숨김";
         } else {
           subtext.textContent = "구성원 합류 대기 중 • 상단 '초대' 버튼으로 8자리 코드 공유";
         }
