@@ -3346,22 +3346,50 @@
           // 지번 숫자(예: "444" 또는 "444-1")가 포함된 검색어인지 판별
           const lotNumberMatch = rawQuery.match(/(\d+(?:-\d+)?)\s*(?:번지)?$/);
           const searchedLotNumber = lotNumberMatch ? lotNumberMatch[1] : "";
+          const isStationOrFacilityQuery = /(역|터미널|공항|시청|구청|군청|읍사무소|면사무소|주민센터|병원|대학교|학교|공원|시장|백화점|마트|IC|JC)$/.test(rawQuery.replace(/\s+/g, ""));
 
-          const pushUniquePlace = (title, fullAddress, lat, lng, isKorea, priority = 0) => {
+          const pushUniquePlace = (title, fullAddress, lat, lng, isKorea, priority = 0, categoryTag = "") => {
             if (Number.isNaN(lat) || Number.isNaN(lng)) return;
-            const key = `${lat.toFixed(5)}_${lng.toFixed(5)}_${title}`;
+            const key = `${lat.toFixed(4)}_${lng.toFixed(4)}_${title}`;
             if (seenKeys.has(key)) return;
             seenKeys.add(key);
             const distKm = calcDistanceMeters(center.lat, center.lng, lat, lng) / 1000;
-            // 검색한 지번 숫자가 결과 주소에 정확히 들어있으면 최상위 가산점 부여
-            const exactLotBonus = (searchedLotNumber && (title.includes(searchedLotNumber) || fullAddress.includes(searchedLotNumber))) ? 50 : 0;
-            mergedResults.push({ title, fullAddress, lat, lng, isKorea, priority: priority + exactLotBonus, distKm });
+
+            const cleanQ = rawQuery.replace(/\s+/g, "").toLowerCase();
+            const cleanT = String(title || "").replace(/\s+/g, "").toLowerCase();
+
+            // 1) 검색한 지번 숫자가 결과 주소에 정확히 들어있으면 최상위 가산점 부여
+            const exactLotBonus = (searchedLotNumber && (title.includes(searchedLotNumber) || fullAddress.includes(searchedLotNumber))) ? 60 : 0;
+
+            // 2) 검색어와 제목이 정확히 일치하거나('지제역' == '지제역' 또는 '평택지제역') 핵심 역/시설인 경우 최상단 고정
+            let relevanceBonus = 0;
+            if (cleanT === cleanQ || cleanT === `평택${cleanQ}` || cleanT.endsWith(cleanQ) && cleanT.length <= cleanQ.length + 3) {
+              relevanceBonus += 95;
+            }
+            if (categoryTag === "station" || categoryTag === "facility") {
+              relevanceBonus += 75;
+            }
+            // 역/시설을 찾는데 아파트/오피스텔 단지명이 붙은 경우 후순위로 감점
+            if (isStationOrFacilityQuery && /(푸르지오|자이|래미안|힐스테이트|더샵|아이파크|e편한세상|롯데캐슬|호반|우미린|아파트|오피스텔|빌라)/.test(title)) {
+              relevanceBonus -= 45;
+            }
+
+            mergedResults.push({
+              title,
+              fullAddress,
+              lat,
+              lng,
+              isKorea,
+              priority: priority + exactLotBonus + relevanceBonus,
+              distKm,
+              categoryTag
+            });
           };
 
           // 현재 지도 중심의 시/도 + 시/군/구 행정구역 파악 ("송담리 444"처럼 시·군 없이 입력 시 자동 보완용)
           const currentRegion = await resolveCoordsToAddressParts(center.lat, center.lng);
           const localPrefix = [currentRegion.sido, currentRegion.sigungu].filter(Boolean).join(" ");
-          const expandedLocalQuery = (localPrefix && !rawQuery.includes(currentRegion.sigungu))
+          const expandedLocalQuery = (localPrefix && !rawQuery.includes(currentRegion.sigungu) && searchedLotNumber)
             ? `${localPrefix} ${rawQuery}`
             : "";
 
@@ -3373,25 +3401,26 @@
           // 1) 네이버 지오코더 공식 API (원문 + 현재 시·군·구 자동 결합 검색어 동시 조회)
           const naverQueries = [rawQuery];
           if (expandedLocalQuery) naverQueries.unshift(expandedLocalQuery);
-
           const naverPromise = Promise.all(naverQueries.map(q => queryNaverGeocodeAsync(q))).then(lists => lists.flat());
 
-          // 2) OpenStreetMap Nominatim 한국어 상세 검색 (원문 + 확장 검색어 + 핵심 키워드)
-          const nomExactUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&accept-language=ko&q=${encodeURIComponent(expandedLocalQuery || rawQuery)}`;
-          const nomRawUrl = expandedLocalQuery
-            ? `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&accept-language=ko&q=${encodeURIComponent(rawQuery)}`
-            : null;
+          // 2) OpenStreetMap Nominatim 정밀 POI 검색 (한국어 + 철도역/시설 전용 검색 병행)
+          const nomExactUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&namedetails=1&limit=10&accept-language=ko&countrycodes=kr&q=${encodeURIComponent(expandedLocalQuery || rawQuery)}`;
+          const nomGlobalUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&accept-language=ko&q=${encodeURIComponent(rawQuery)}`;
+          const nomStationPromise = isStationOrFacilityQuery
+            ? fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&accept-language=ko&countrycodes=kr&q=${encodeURIComponent(rawQuery + " 역")}`).then(r => r.json())
+            : Promise.resolve([]);
           const nomCorePromise = (simplifiedQuery && simplifiedQuery !== rawQuery)
             ? fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&accept-language=ko&q=${encodeURIComponent(simplifiedQuery)}`).then(r => r.json())
             : Promise.resolve([]);
 
-          // 3) Photon(Komoot) POI 장소·역·시설 검색
-          const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(rawQuery)}&limit=8&lat=${center.lat}&lon=${center.lng}`;
+          // 3) Photon(Komoot) POI 장소·역·상호·시설 검색
+          const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(rawQuery)}&limit=12&lat=${center.lat}&lon=${center.lng}`;
 
-          const [naverRes, nomRes, nomRawRes, nomCoreRes, phoRes] = await Promise.allSettled([
+          const [naverRes, nomRes, nomGlobalRes, nomStationRes, nomCoreRes, phoRes] = await Promise.allSettled([
             naverPromise,
             fetch(nomExactUrl).then(r => r.json()),
-            nomRawUrl ? fetch(nomRawUrl).then(r => r.json()) : Promise.resolve([]),
+            fetch(nomGlobalUrl).then(r => r.json()),
+            nomStationPromise,
             nomCorePromise,
             fetch(photonUrl).then(r => r.json())
           ]);
@@ -3402,12 +3431,11 @@
               const lng = parseFloat(addr.x);
               const road = addr.roadAddress || "";
               const jibun = addr.jibunAddress || "";
-              // 지번 검색일 경우 지번 주소를 대표 제목으로 우선 노출
               const title = (searchedLotNumber && jibun) ? jibun : (jibun || road || rawQuery);
               const fullAddress = (road && jibun && road !== jibun)
                 ? `${jibun} (도로명: ${road})`
                 : (jibun || road || rawQuery);
-              pushUniquePlace(title, fullAddress, lat, lng, true, 30);
+              pushUniquePlace(title, fullAddress, lat, lng, true, 25, "address");
             });
           }
 
@@ -3418,14 +3446,19 @@
               const lng = parseFloat(item.lon);
               const parts = String(item.display_name || "").split(",").map(s => s.trim()).filter(Boolean);
               const cleanAddr = parts.slice().reverse().join(" ");
-              const title = searchedLotNumber ? (cleanAddr || item.name || rawQuery) : (item.name || parts[0] || rawQuery);
-              pushUniquePlace(title, cleanAddr || item.display_name, lat, lng, isInsideSouthKorea(lat, lng), basePriority);
+              const itemName = (item.namedetails && (item.namedetails["name:ko"] || item.namedetails.name)) || item.name || parts[0] || rawQuery;
+              const isRailOrTransport = item.class === "railway" || item.class === "public_transport" || item.type === "station" || item.type === "halt" || item.type === "subway_entrance";
+              const isPublicFacility = item.class === "amenity" || item.class === "tourism" || item.class === "shop" || item.class === "leisure";
+              const tag = isRailOrTransport ? "station" : (isPublicFacility ? "facility" : "");
+              const title = searchedLotNumber ? (cleanAddr || itemName) : itemName;
+              pushUniquePlace(title, cleanAddr || item.display_name, lat, lng, isInsideSouthKorea(lat, lng), basePriority, tag);
             });
           };
 
-          if (nomRes.status === "fulfilled") parseNominatimList(nomRes.value, 14);
-          if (nomRawRes.status === "fulfilled") parseNominatimList(nomRawRes.value, 12);
-          if (nomCoreRes.status === "fulfilled") parseNominatimList(nomCoreRes.value, 6);
+          if (nomRes.status === "fulfilled") parseNominatimList(nomRes.value, 22);
+          if (nomStationRes.status === "fulfilled") parseNominatimList(nomStationRes.value, 24);
+          if (nomGlobalRes.status === "fulfilled") parseNominatimList(nomGlobalRes.value, 14);
+          if (nomCoreRes.status === "fulfilled") parseNominatimList(nomCoreRes.value, 10);
 
           if (phoRes.status === "fulfilled" && phoRes.value && Array.isArray(phoRes.value.features)) {
             phoRes.value.features.forEach(feat => {
@@ -3435,19 +3468,22 @@
               const lng = parseFloat(coords[0]);
               const lat = parseFloat(coords[1]);
               const title = props.name || props.street || rawQuery;
+              const isRailOrTransport = props.osm_key === "railway" || props.osm_key === "public_transport" || props.osm_value === "station";
+              const isPublicFacility = props.osm_key === "amenity" || props.osm_key === "shop" || props.osm_key === "tourism";
+              const tag = isRailOrTransport ? "station" : (isPublicFacility ? "facility" : "");
               const addrParts = [props.country, props.state, props.city, props.district, props.street, props.housenumber].filter(Boolean);
               const fullAddress = addrParts.join(" ") || title;
-              pushUniquePlace(title, fullAddress, lat, lng, isInsideSouthKorea(lat, lng), 8);
+              pushUniquePlace(title, fullAddress, lat, lng, isInsideSouthKorea(lat, lng), 18, tag);
             });
           }
 
-          // 국내 결과 우선 + 지번 일치/정밀도 우선 + 현재 위치에서 가까운 순 정렬
+          // 국내 결과 우선 + 정확 일치/역·시설 우선 + 현재 위치 거리순 정렬
           mergedResults.sort((a, b) => {
             if (a.isKorea !== b.isKorea) return Number(b.isKorea) - Number(a.isKorea);
             if (b.priority !== a.priority) return b.priority - a.priority;
             return a.distKm - b.distKm;
           });
-          const finalResults = mergedResults.slice(0, 10);
+          const finalResults = mergedResults.slice(0, 12);
 
           if (finalResults.length === 0) {
             listEl.innerHTML = `
@@ -3466,12 +3502,20 @@
             const distLabel = item.distKm < 1
               ? `${Math.round(item.distKm * 1000)}m`
               : `${item.distKm.toFixed(1)}km`;
+            const badgeHtml = item.categoryTag === "station"
+              ? `<span class="shrink-0 text-[10px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">🚆 역/터미널</span>`
+              : item.categoryTag === "facility"
+                ? `<span class="shrink-0 text-[10px] font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded">🏢 장소/시설</span>`
+                : "";
             return `
               <button type="button" onclick="selectSearchedFlagLocation(${idx})"
                 data-lat="${item.lat}" data-lng="${item.lng}" data-title="${escapeHtml(item.title)}" data-name="${escapeHtml(item.fullAddress)}"
                 class="flag-search-item w-full text-left p-2.5 hover:bg-blue-50 active:bg-blue-100 transition block">
-                <div class="flex items-center justify-between gap-2">
-                  <p class="font-bold text-slate-900 truncate">📍 ${escapeHtml(item.title)}</p>
+                <div class="flex items-center justify-between gap-1.5">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <p class="font-bold text-slate-900 truncate">📍 ${escapeHtml(item.title)}</p>
+                    ${badgeHtml}
+                  </div>
                   <span class="shrink-0 text-[10px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">${distLabel}</span>
                 </div>
                 <p class="text-[10px] text-slate-500 truncate mt-0.5">${escapeHtml(item.fullAddress)}</p>
